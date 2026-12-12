@@ -18,6 +18,7 @@ import { activeRunStatuses } from "../threads/thread-listing.js";
 import { createPendingSteeringRun } from "../threads/thread-steering.js";
 import type { RunTeardownTarget } from "./groups.js";
 import { snapshotRunTeardownTargets } from "./groups.js";
+import { newReaderRefused } from "./health-chat-readers.js";
 import { OrganizationAdminRequiredError, organizationRole } from "./organization-members.js";
 import {
   lockSpaceDeletion,
@@ -189,7 +190,7 @@ export async function addSpaceMember(
   prisma: PrismaClient,
   input: SpaceRef & { memberUserId: string },
 ): Promise<boolean> {
-  return prisma.$transaction(async (tx) => {
+  const added = prisma.$transaction(async (tx) => {
     // Under the lock a deletion and a handover take, so the owner and the Space are current.
     await lockSpaceDeletion(tx, input.spaceId);
     await requireSpaceOwner(tx, input);
@@ -234,6 +235,7 @@ export async function addSpaceMember(
     });
     return true;
   });
+  return added.catch(newReaderRefused);
 }
 
 /** Owner only. The removed person's bots, chats and routines stay with the space. */
@@ -408,7 +410,8 @@ export async function leaveOrganizationSpaces(
     }).catch((error: unknown) => {
       // Already gone from it, by leaving or another removal.
       if (error instanceof SpaceMemberNotFoundError) return null;
-      throw error;
+      // A Space only its departing owner reads passes to nobody while it holds Health answers.
+      return newReaderRefused(error);
     });
     if (!departure) continue;
     departures.push({ spaceId, ...departure });

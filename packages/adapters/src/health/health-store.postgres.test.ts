@@ -262,18 +262,27 @@ describe.skipIf(!url)("stored Health data", () => {
     expect(await healthReadAt(alice)).toEqual(NOW);
   });
 
-  it("gives no values in the bot's shared chat, though the owner is alone in the Space, or in another member's private chat", async () => {
+  it("answers in the bot's shared chat while the owner is the Space's one member, and never in another member's private chat", async () => {
     const carol = await identity();
     try {
       await store(carol, SNAPSHOT);
       await grantPhone(carol);
       await system.healthBotAccess.create({ data: { userId: carol.userId, botId: carol.botId } });
-      const elsewhere = [carol.sharedThreadId, (await privateChat(carol, bob.userId)).id];
-      for (const threadId of elsewhere) {
-        expect(JSON.stringify(await answer(carol, threadId))).not.toContain("steps");
-        expect(await healthReadAt(carol, threadId)).toBeNull();
-      }
-      expect(await answer(carol)).toMatchObject({ steps: { total: "13000 steps" } });
+      const elsewhere = (await privateChat(carol, bob.userId)).id;
+      expect(JSON.stringify(await answer(carol, elsewhere))).not.toContain("steps");
+      expect(await healthReadAt(carol, elsewhere)).toBeNull();
+
+      // Its shared chat is hidden while a bot gives each member a private one.
+      const mode = (conversationMode: string) =>
+        system.bot.update({ where: { id: carol.botId }, data: { conversationMode } });
+      await mode("private");
+      expect(JSON.stringify(await answer(carol, carol.sharedThreadId))).not.toContain("steps");
+      expect(await healthReadAt(carol, carol.sharedThreadId)).toBeNull();
+      await mode("shared");
+      expect(await answer(carol, carol.sharedThreadId)).toMatchObject({
+        steps: { total: "13000 steps" },
+      });
+      expect(await healthReadAt(carol, carol.sharedThreadId)).toEqual(NOW);
     } finally {
       await system.user.delete({ where: { id: carol.userId } });
     }

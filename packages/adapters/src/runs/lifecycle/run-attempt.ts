@@ -74,6 +74,7 @@ export async function findContinuableRun(
           inChat: true,
           rememberItems: true,
           computerPromptHash: true,
+          userId: true,
           memberUserId: true,
           watch: true,
         },

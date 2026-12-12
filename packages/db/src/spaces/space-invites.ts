@@ -4,6 +4,7 @@ import { GUEST_ROLE } from "../billing/billing.js";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { withTransactionRetry } from "../database/transaction-retry.js";
+import { assertSpaceTakesMembers, newReaderRefused } from "./health-chat-readers.js";
 import {
   enforceSpaceInviteDomain,
   invitationEmailAllowance,
@@ -83,6 +84,7 @@ export async function createSpaceInvite(
       select: { deletingAt: true, name: true, organizationId: true },
     });
     if (!space || space.deletingAt) throw new SpaceNotFoundError();
+    await assertSpaceTakesMembers(tx, input.spaceId);
     const open = await tx.spaceInvite.count({
       where: { spaceId: input.spaceId, acceptedAt: null, expiresAt: { gt: new Date() } },
     });
@@ -293,5 +295,5 @@ export async function acceptSpaceInvite(
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     ),
-  );
+  ).catch(newReaderRefused);
 }

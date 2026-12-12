@@ -36,7 +36,7 @@ describe.skipIf(!url)("resolveRunHealth", () => {
     return runAsTenant(alice, () =>
       resolveRunHealth(db.prisma, {
         run: { trigger: "user", userId: alice.userId },
-        bot: { id: alice.botId, userId: alice.userId },
+        bot: { id: alice.botId, userId: alice.userId, conversationMode: "shared" },
         trigger: "user",
         sourceRole: "user",
         nonOwnerChatRun: false,
@@ -47,8 +47,12 @@ describe.skipIf(!url)("resolveRunHealth", () => {
       }),
     );
   }
-  const routine = (routine: { memberUserId: string | null; watch: unknown }): Change => ({
-    run: { trigger: "routine", userId: alice.userId, routine },
+  const routine = (made: {
+    userId?: string;
+    memberUserId: string | null;
+    watch: unknown;
+  }): Change => ({
+    run: { trigger: "routine", userId: alice.userId, routine: { userId: alice.userId, ...made } },
     trigger: "routine",
     sourceRole: undefined,
   });
@@ -87,14 +91,19 @@ describe.skipIf(!url)("resolveRunHealth", () => {
     });
   });
 
-  it("lets a scheduled routine from the owner's private chat read what is stored, and no other", async () => {
-    expect((await resolve(routine({ memberUserId: alice.userId, watch: null }))).healthRun).toEqual(
-      { owner: alice.userId, live: false },
-    );
+  it("lets the owner's scheduled routine read what is stored, and no watch or other member's routine", async () => {
+    for (const own of [
+      { memberUserId: alice.userId, watch: null },
+      { memberUserId: null, watch: null },
+    ])
+      expect((await resolve(routine(own))).healthRun).toEqual({
+        owner: alice.userId,
+        live: false,
+      });
     for (const other of [
       { memberUserId: alice.userId, watch: { kind: "command" } },
       { memberUserId: bob.userId, watch: null },
-      { memberUserId: null, watch: null },
+      { userId: bob.userId, memberUserId: null, watch: null },
     ])
       expect((await resolve(routine(other))).healthRun).toBeUndefined();
   });
@@ -123,13 +132,34 @@ describe.skipIf(!url)("resolveRunHealth", () => {
     await system.thread.update({ where: { id: privateChatId }, data: { healthReadAt: null } });
   });
 
-  it("withholds Health in the bot's shared chat, though the owner is alone in the Space, and in another member's private chat", async () => {
+  it("offers Health in the bot's shared chat only while the owner is the Space's one member", async () => {
     const none = { healthRun: undefined, healthPrivate: false };
+    const offered = { healthRun: { owner: alice.userId, live: true }, healthPrivate: true };
     const shared = await system.thread.findUniqueOrThrow({ where: { id: alice.threadId } });
-    expect(await resolve({ chats: [shared] })).toEqual(none);
-    // A helper answers in its own chat for the one that started it: both must be the owner's.
     const own = await system.thread.findUniqueOrThrow({ where: { id: privateChatId } });
-    expect(await resolve({ chats: [own, shared] })).toEqual(none);
+    expect(await resolve({ chats: [shared] })).toEqual(offered);
+    expect(await resolve({ chats: [own, shared] })).toEqual(offered);
+    // Its shared chat is hidden while a bot gives each member a private one.
+    const privateBot = { id: alice.botId, userId: alice.userId, conversationMode: "private" };
+    expect(await resolve({ chats: [shared], bot: privateBot })).toEqual(none);
     expect(await resolve({ chats: [await privateChat(bob.userId)] })).toEqual(none);
+
+    const { organizationId } = await system.space.findUniqueOrThrow({
+      where: { id: alice.spaceId },
+      select: { organizationId: true },
+    });
+    // The database puts a new member of the organization in its default Space, which this is.
+    await system.member.create({
+      data: {
+        id: randomUUID(),
+        organizationId,
+        userId: bob.userId,
+        role: "member",
+        createdAt: new Date(),
+      },
+    });
+    expect(await resolve({ chats: [shared] })).toEqual(none);
+    expect(await resolve({ chats: [own, shared] })).toEqual(none);
+    expect(await resolve({ chats: [own] })).toEqual(offered);
   });
 });

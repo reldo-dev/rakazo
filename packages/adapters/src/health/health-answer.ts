@@ -1,6 +1,7 @@
 import type { HealthReadResult } from "@rakazo/contracts";
 import { HEALTH_SUMMARY, HealthReadInput, PAIRED_DEVICE_KIND } from "@rakazo/contracts";
 import type { Prisma } from "@rakazo/db";
+import { lockSoleSpaceReader } from "@rakazo/db";
 import { botMayReadHealth, healthChatIsPrivate } from "./health-access.js";
 import { readStoredHealth, storeHealthSnapshot } from "./health-store.js";
 import type { LivePhoneRead } from "./read-health.prompt.js";
@@ -20,8 +21,9 @@ type HealthRead = HealthReadInput & { userId: string; botId: string; threadId: s
  * Answers a Health read from what is stored, in the caller's transaction. Every answer a run gets
  * comes through here, so the two things the owner can turn off are checked here, last: a phone of
  * theirs still lets bots read Health, and this bot is still on their list. So is the chat, which
- * must be the owner's own private one, whatever asked. A chat that receives values is marked,
- * which keeps its later turns on models on the owner's own network.
+ * only the owner may read, whatever asked. A chat that receives values is marked, which keeps its
+ * later turns on models on the owner's own network and, for a shared chat, anyone else out of its
+ * Space. The caller's transaction is read committed, as lockSoleSpaceReader needs.
  */
 export async function storedHealthAnswer(
   tx: Tx,
@@ -45,13 +47,19 @@ export async function storedHealthAnswer(
   const chat = await tx.thread.findUnique({
     where: { id: read.threadId },
     select: {
+      spaceId: true,
+      botId: true,
       memberUserId: true,
       groupId: true,
       externalConversationId: true,
       helperBotId: true,
+      bot: { select: { id: true, userId: true, conversationMode: true } },
     },
   });
-  if (!chat || !healthChatIsPrivate(read.userId, chat)) return HEALTH_UNAVAILABLE;
+  // A shared chat's Space stays locked until the mark below commits, so nobody joins in between.
+  const soleReader = (spaceId: string) => lockSoleSpaceReader(tx, { spaceId, userId: read.userId });
+  if (!chat || !(await healthChatIsPrivate(read.userId, chat, chat.bot, soleReader)))
+    return HEALTH_UNAVAILABLE;
   const stored = await readStoredHealth(tx, read.userId, read, now);
   if (holdsHealthValues(stored))
     await tx.thread.updateMany({

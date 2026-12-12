@@ -78,6 +78,7 @@ export * from "./spaces/availability.js";
 export * from "./spaces/cross-space-communication.js";
 export * from "./spaces/external-conversations.js";
 export * from "./spaces/groups.js";
+export * from "./spaces/health-chat-readers.js";
 export * from "./spaces/name-claims.js";
 export * from "./spaces/organization-changes.js";
 export * from "./spaces/organization-items.js";

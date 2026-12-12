@@ -35,27 +35,47 @@ describe("modelKeepsHealthPrivate", () => {
 
 describe("healthChatIsPrivate", () => {
   const chat = {
+    spaceId: "space",
+    botId: null,
     memberUserId: null,
     groupId: null,
     externalConversationId: null,
     helperBotId: null,
   };
+  const shared = { ...chat, botId: "bot" };
+  const bot = { id: "bot", userId: "owner", conversationMode: "shared" };
+  const alone = async () => true;
+  const joined = async () => false;
 
-  it("counts only the owner's own private chat with a bot", () => {
-    expect(healthChatIsPrivate("owner", { ...chat, memberUserId: "owner" })).toBe(true);
-    expect(healthChatIsPrivate("owner", { ...chat, memberUserId: "member" })).toBe(false);
-    // A bot's shared chat, which whoever joins its Space later reads.
-    expect(healthChatIsPrivate("owner", chat)).toBe(false);
+  it("counts the owner's own private chat with a bot, whoever belongs to the Space", async () => {
+    expect(
+      await healthChatIsPrivate("owner", { ...chat, memberUserId: "owner" }, null, joined),
+    ).toBe(true);
+    expect(
+      await healthChatIsPrivate("owner", { ...chat, memberUserId: "member" }, null, alone),
+    ).toBe(false);
   });
 
-  it("never counts a group, an outside conversation or a helper's chat", () => {
-    const own = { ...chat, memberUserId: "owner" };
-    for (const thread of [
-      { ...own, groupId: "group" },
-      { ...own, externalConversationId: "conversation" },
-      { ...own, helperBotId: "bot" },
+  it("counts the shared chat of the owner's own bot only while they are the Space's one member", async () => {
+    expect(await healthChatIsPrivate("owner", shared, bot, alone)).toBe(true);
+    expect(await healthChatIsPrivate("owner", shared, bot, joined)).toBe(false);
+    for (const other of [
+      { ...bot, userId: "member" },
+      // Its shared chat is hidden, and shown again when the bot goes back.
+      { ...bot, conversationMode: "private" },
+      { ...bot, id: "another" },
+      null,
     ])
-      expect(healthChatIsPrivate("owner", thread)).toBe(false);
+      expect(await healthChatIsPrivate("owner", shared, other, alone)).toBe(false);
+  });
+
+  it("never counts a group, an outside conversation or a helper's chat", async () => {
+    for (const thread of [
+      { ...chat, groupId: "group" },
+      { ...shared, externalConversationId: "conversation" },
+      { ...chat, memberUserId: "owner", helperBotId: "bot" },
+    ])
+      expect(await healthChatIsPrivate("owner", thread, bot, alone)).toBe(false);
   });
 });
 
@@ -66,16 +86,16 @@ describe("healthReader", () => {
     nonOwnerChatRun: false,
     runUserId: "owner",
     botUserId: "owner",
-    routineMemberUserId: undefined,
+    routineOwnerId: undefined,
   };
   const ownRoutine = {
     ...ownMessage,
     trigger: "routine",
     sourceRole: undefined,
-    routineMemberUserId: "owner",
+    routineOwnerId: "owner",
   };
 
-  it("lets the owner's message ask their phone, and their private chat's routine read what is stored", () => {
+  it("lets the owner's message ask their phone, and their routine read what is stored", () => {
     expect(healthReader(ownMessage)).toEqual({ owner: "owner", live: true });
     expect(healthReader(ownRoutine)).toEqual({ owner: "owner", live: false });
   });
@@ -86,9 +106,8 @@ describe("healthReader", () => {
     ["a webhook", { ...ownMessage, trigger: "webhook" }],
     ["another bot's message", { ...ownMessage, trigger: "bot_message" }],
     ["a follow-up a bot queued", { ...ownMessage, trigger: "follow_up", sourceRole: "bot" }],
-    ["another member's routine", { ...ownRoutine, routineMemberUserId: "member" }],
-    ["a routine made outside a private chat", { ...ownRoutine, routineMemberUserId: null }],
-    ["a run that only followed a routine", { ...ownRoutine, routineMemberUserId: undefined }],
+    ["another member's routine", { ...ownRoutine, routineOwnerId: "member" }],
+    ["a run that only followed a routine", { ...ownRoutine, routineOwnerId: undefined }],
   ])("reads nothing for %s", (_case, run) => {
     expect(healthReader(run)).toBeUndefined();
   });

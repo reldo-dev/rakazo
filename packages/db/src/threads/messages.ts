@@ -463,7 +463,8 @@ export class ChatMovedError extends ClientError {
   }
 }
 
-function databaseErrorCode(error: unknown): unknown {
+/** The SQLSTATE of a failed statement, as the driver reported it. */
+export function databaseErrorCode(error: unknown): unknown {
   const fields = error as {
     cause?: { originalCode?: unknown };
     meta?: { driverAdapterError?: { cause?: { originalCode?: unknown } } };

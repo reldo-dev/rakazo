@@ -1,5 +1,6 @@
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@rakazo/contracts";
 import type { Prisma } from "@rakazo/db";
+import { isPrivateBot } from "@rakazo/db";
 import { isPrivateOpenAiCompatibleHostname } from "../models/endpoints/openai-compatible-url.js";
 import { localBaseUrl } from "../runtime/pi/models/pi-local-provider.js";
 import { LOCAL_PROVIDER_ID } from "../runtime/pi/models/pi-local-provider-id.js";
@@ -27,6 +28,8 @@ export function modelKeepsHealthPrivate(model: { provider: string; baseUrl?: str
 }
 
 type HealthThread = {
+  spaceId: string;
+  botId: string | null;
   memberUserId: string | null;
   groupId: string | null;
   externalConversationId: string | null;
@@ -34,14 +37,28 @@ type HealthThread = {
 };
 
 /**
- * Whether this is the owner's own private chat with a bot. Only its member ever reads one: it is
- * never handed over, and joining the Space or organization shows it to nobody. A bot's shared
- * chat never counts, even while its owner is alone in the Space, since whoever joins later reads
- * all of it.
+ * Whether only the owner reads this chat. Their own private chat with a bot qualifies whoever
+ * else is in the Space: it is never handed over, and joining shows it to nobody. A bot's shared
+ * chat, which every member of its Space reads, qualifies while the bot is theirs and they are the
+ * Space's one member, which `soleReader` answers; the database then lets nobody join while it
+ * holds Health answers (see lockSoleSpaceReader). A group, an outside conversation, a helper's
+ * chat and another member's private chat never qualify.
  */
-export function healthChatIsPrivate(owner: string, thread: HealthThread): boolean {
+export async function healthChatIsPrivate(
+  owner: string,
+  thread: HealthThread,
+  /** The shared chat's bot. A bot that gives each member a private chat hides its shared one. */
+  bot: { id: string; userId: string; conversationMode: string } | null,
+  soleReader: (spaceId: string) => Promise<boolean>,
+): Promise<boolean> {
   if (thread.groupId || thread.externalConversationId || thread.helperBotId) return false;
-  return thread.memberUserId === owner;
+  if (thread.memberUserId) return thread.memberUserId === owner;
+  return (
+    bot?.id === thread.botId &&
+    bot.userId === owner &&
+    !isPrivateBot(bot) &&
+    (await soleReader(thread.spaceId))
+  );
 }
 
 /** Whose Health data a run reads, and whether it may ask their phone for a fresh read first. */
@@ -49,10 +66,9 @@ export type HealthReader = { owner: string; live: boolean };
 
 /**
  * Whose Health data a run may read, by how it started: the owner's own message in the app, or a
- * scheduled routine they made in their private chat with a bot of theirs, which only they see
- * and change. A webhook, a chat app, a watch, another bot or another member reads nothing. Only
- * an open, unlocked phone answers, so only a run its owner is waiting on asks the phone; a
- * routine reads what the phone uploaded.
+ * scheduled routine of theirs in a bot of theirs. A webhook, a chat app, a watch, another bot or
+ * another member reads nothing. Only an open, unlocked phone answers, so only a run its owner is
+ * waiting on asks the phone; a routine reads what the phone uploaded.
  */
 export function healthReader(run: {
   /** The trigger of the conversation's run: a helper answers for the run that started it. */
@@ -61,14 +77,12 @@ export function healthReader(run: {
   nonOwnerChatRun: boolean;
   runUserId: string;
   botUserId: string;
-  /** Whose private chat the scheduled routine this run is was made in, when it was in one. */
-  routineMemberUserId: string | null | undefined;
+  /** The owner of the scheduled routine this run is, when it is one. */
+  routineOwnerId: string | undefined;
 }): HealthReader | undefined {
   if (run.nonOwnerChatRun || run.runUserId !== run.botUserId) return undefined;
   if (run.trigger === "routine")
-    return run.routineMemberUserId === run.runUserId
-      ? { owner: run.runUserId, live: false }
-      : undefined;
+    return run.routineOwnerId === run.runUserId ? { owner: run.runUserId, live: false } : undefined;
   return (run.trigger === "user" || run.trigger === "follow_up") && run.sourceRole === "user"
     ? { owner: run.runUserId, live: true }
     : undefined;
