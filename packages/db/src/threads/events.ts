@@ -416,6 +416,8 @@ export async function clearThread(
           historyCompactedUpToSeq: thread.nextMessageSeq - 1,
           historyCompactionSummary: null,
           historyCompactionGeneration: { increment: 1 },
+          // The Health answers went with the messages.
+          healthReadAt: null,
         },
       });
     } else {
@@ -424,6 +426,7 @@ export async function clearThread(
         data: {
           historyCompactionSummary: null,
           historyCompactionGeneration: { increment: 1 },
+          healthReadAt: null,
         },
       });
     }

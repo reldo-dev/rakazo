@@ -75,6 +75,7 @@ const TRANSIENT = "short-lived state of a flow in progress";
 const SIGN_IN = "sign-in state bound to the source's domain and secrets; members sign in again";
 const DEVICE = "a device registers again with the destination";
 const QUEUED = "queued delivery; the destination does not carry over work in flight";
+const HEALTH = "the phone uploads Health data again once it pairs with the destination";
 
 export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   // Organizations and members
@@ -297,6 +298,13 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   user_device_connections: { skip: DEVICE },
   device_grants: { skip: DEVICE },
   device_invocations: { skip: QUEUED, ...leftWith(IN_SPACES) },
+  health_daily_values: { skip: HEALTH, count: OWN },
+  health_sleep_nights: { skip: HEALTH, count: OWN },
+  health_workouts: { skip: HEALTH, count: OWN },
+  health_sync_states: { skip: HEALTH },
+  health_data_generations: { skip: HEALTH },
+  // The owner's choice moves with the bot; it lets nothing be read until a phone pairs and syncs.
+  health_bot_access: { space: `"botId" IN (${SPACE_BOTS}) AND ${OWN}` },
   scim_connection_bindings: { skip: INSTALL },
   scim_identity_tombstones: { skip: INSTALL, count: OWN },
   scim_subjects: { skip: INSTALL, count: OWN },

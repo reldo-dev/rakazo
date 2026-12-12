@@ -6045,6 +6045,8 @@ describe("clearThread", () => {
         historyCompactedUpToSeq: 41,
         historyCompactionSummary: null,
         historyCompactionGeneration: { increment: 1 },
+        // The Health answers went with the messages, so the chat may use any model again.
+        healthReadAt: null,
       },
     });
     expect(publish).toHaveBeenCalledWith("thread:thread-1", JSON.stringify({ cursor: 0 }));

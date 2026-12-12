@@ -107,6 +107,7 @@ function sourceRecords(): AccountExportRecord[] {
       groupId: null,
       historyCompactedUpToSeq: 0,
       historyCompactionSummary: "summary of the secret plan",
+      healthReadAt: at,
       createdAt: at,
     },
     {
@@ -474,6 +475,8 @@ describePostgres("account import (PostgreSQL)", () => {
     expect(thread).toMatchObject({
       nextMessageSeq: 2,
       historyCompactionSummary: "summary of the secret plan",
+      // A chat a bot read Health in stays marked, so it keeps to private models here too.
+      healthReadAt: new Date(at),
     });
     // Imported history reads as caught up: nobody has an unread mark on it.
     await expect(system.threadRead.count({ where: { threadId: thread.id } })).resolves.toBe(0);

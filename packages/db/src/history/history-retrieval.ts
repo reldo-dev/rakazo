@@ -50,6 +50,11 @@ export interface HistoryScope {
   ownerOnly?: string;
   /** Whose my_chats search this is: their own private chats join it, nobody else's ever do. */
   requesterUserId?: string;
+  /**
+   * Executor-only: the run's models stay on the owner's own network. Only such a run, in a chat
+   * that itself holds Health answers, reaches other chats that hold them.
+   */
+  healthPrivate?: boolean;
 }
 interface HistoryRow {
   id: string;
@@ -180,10 +185,19 @@ function visible(scope: HistoryScope, myChats = false, targetThreadId?: string):
     WHERE pending."messageId" = m.id AND pending."botId" = ${historyBot}
       AND pending."runId" IS NULL
   )`;
-  if (myChats)
+  if (myChats) {
+    // Text from a chat that holds Health answers would otherwise reach a hosted model, on this
+    // turn or on a later one in a chat nothing keeps on the owner's network.
+    const healthChats = scope.healthPrivate
+      ? Prisma.sql`(t."healthReadAt" IS NULL OR EXISTS (
+          SELECT 1 FROM threads reading
+          WHERE reading.id = ${scope.threadId} AND reading."healthReadAt" IS NOT NULL
+        ))`
+      : Prisma.sql`t."healthReadAt" IS NULL`;
     return Prisma.sql`
     t."spaceId" = ${scope.spaceId}
     AND ${notWaiting}
+    AND ${healthChats}
     ${targetThreadId ? Prisma.sql`AND t.id = ${targetThreadId}` : Prisma.empty}
     AND ((t."groupId" IS NULL AND EXISTS (
       SELECT 1 FROM bots b WHERE b.id = t."botId" AND b."spaceId" = ${scope.spaceId}
@@ -195,6 +209,7 @@ function visible(scope: HistoryScope, myChats = false, targetThreadId?: string):
       SELECT 1 FROM chat_groups g WHERE g.id = t."groupId" AND g."spaceId" = ${scope.spaceId}
         AND g."archivedAt" IS NULL
     )))`;
+  }
   const channel = scope.channelId;
   return Prisma.sql`
     t.id = ${scope.threadId} AND t."spaceId" = ${scope.spaceId}

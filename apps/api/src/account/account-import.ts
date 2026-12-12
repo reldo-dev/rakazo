@@ -662,6 +662,13 @@ class AccountImporter implements ArchiveSink {
         // A chat naming a member's bot and another owner would import without its privacy.
         if (record.memberBotId && (record.botId || record.groupId || record.helperBotId))
           throw unreadable();
+        // A chat a bot read Health in stays marked, so it keeps to private models here too.
+        const kept = {
+          historyCompactedUpToSeq: record.historyCompactedUpToSeq,
+          historyCompactionSummary: record.historyCompactionSummary,
+          healthReadAt: date(record.healthReadAt ?? null),
+          createdAt: new Date(record.createdAt),
+        };
         if (record.helperBotId) {
           // A helper's thread is one of many per bot, so it gets a new row rather than the bot's.
           const helperBotId = space.bots.get(record.helperBotId)?.id;
@@ -672,9 +679,7 @@ class AccountImporter implements ArchiveSink {
               spaceId,
               userId,
               helperBotId,
-              historyCompactedUpToSeq: record.historyCompactedUpToSeq,
-              historyCompactionSummary: record.historyCompactionSummary,
-              createdAt: new Date(record.createdAt),
+              ...kept,
             },
           });
           space.ids.set(record.id, thread.id);
@@ -694,9 +699,7 @@ class AccountImporter implements ArchiveSink {
               userId,
               memberBotId,
               memberUserId: userId,
-              historyCompactedUpToSeq: record.historyCompactedUpToSeq,
-              historyCompactionSummary: record.historyCompactionSummary,
-              createdAt: new Date(record.createdAt),
+              ...kept,
             },
           });
           space.ids.set(record.id, thread.id);
@@ -712,14 +715,7 @@ class AccountImporter implements ArchiveSink {
         if (space.taken(record.id)) throw unreadable();
         space.ids.set(record.id, threadId);
         space.threadSeqs.set(threadId, -1);
-        await prisma.thread.update({
-          where: { id: threadId },
-          data: {
-            historyCompactedUpToSeq: record.historyCompactedUpToSeq,
-            historyCompactionSummary: record.historyCompactionSummary,
-            createdAt: new Date(record.createdAt),
-          },
-        });
+        await prisma.thread.update({ where: { id: threadId }, data: kept });
         return;
       }
       case "message": {

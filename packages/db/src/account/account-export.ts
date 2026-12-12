@@ -286,6 +286,7 @@ async function* spaceRecords(
         memberBot: { select: { name: true } },
         historyCompactedUpToSeq: true,
         historyCompactionSummary: true,
+        healthReadAt: true,
         createdAt: true,
       },
     });
@@ -295,6 +296,7 @@ async function* spaceRecords(
         type: "thread",
         ...thread,
         ...(memberBotId ? { memberBotId, memberBotName: memberBot?.name ?? "" } : {}),
+        healthReadAt: isoOrNull(thread.healthReadAt),
         createdAt: iso(thread.createdAt),
       };
       for (let seq = -1; ; ) {

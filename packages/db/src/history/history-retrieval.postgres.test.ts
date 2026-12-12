@@ -37,7 +37,7 @@ postgres("history retrieval (PostgreSQL)", () => {
       CREATE TEMP TABLE bots (id text PRIMARY KEY, "spaceId" text, "userId" text, "archivedAt" timestamptz,
         "conversationMode" text NOT NULL DEFAULT 'shared');
       CREATE TEMP TABLE threads (id text PRIMARY KEY, "spaceId" text, "userId" text, "botId" text, "groupId" text,
-        "memberBotId" text, "memberUserId" text);
+        "memberBotId" text, "memberUserId" text, "healthReadAt" timestamptz);
       CREATE TEMP TABLE chat_groups (id text PRIMARY KEY, "spaceId" text, "userId" text, "archivedAt" timestamptz);
       CREATE TEMP TABLE chat_group_members ("groupId" text, "botId" text);
       CREATE TEMP TABLE messages (id text PRIMARY KEY, "threadId" text, seq integer, role text, "runId" text,
@@ -395,6 +395,38 @@ postgres("history retrieval (PostgreSQL)", () => {
     expect(here.note).not.toContain("tool_work");
     await pool.query(`DELETE FROM messages WHERE id = 'elsewhere-steps';
       DELETE FROM threads WHERE id = 'tool-elsewhere'`);
+  });
+  it("keeps a chat that holds Health answers out of another chat's search and read", async () => {
+    await pool.query(`
+      INSERT INTO threads (id, "spaceId", "userId", "botId", "healthReadAt") VALUES
+        ('health-chat','synthetic-space','synthetic-user','synthetic-bot','2026-02-01');
+      INSERT INTO messages VALUES ('health-answer','health-chat',1,'bot',NULL,NULL,
+        '2026-02-01','[{"kind":"text","text":"restingprobe 52 bpm"}]');
+    `);
+    const granted = { ...scope, allowMyChats: true };
+    const reached = async (reader: typeof granted & { healthPrivate?: boolean }) => [
+      ...(await searchHistory(prisma, reader, { scope: "my_chats", query: "restingprobe" }))
+        .messages,
+      ...(
+        await readHistory(prisma, reader, { threadId: "health-chat", messageId: "health-answer" })
+      ).messages,
+    ];
+    // The reading run may be on a hosted model, in a chat other people read.
+    expect(await reached(granted)).toEqual([]);
+    // On the owner's own network it would still carry the text into a chat nothing keeps there.
+    const onOwnNetwork = { ...granted, healthPrivate: true };
+    expect(await reached(onOwnNetwork)).toEqual([]);
+    await pool.query(
+      `UPDATE threads SET "healthReadAt" = '2026-02-01' WHERE id = 'synthetic-thread'`,
+    );
+    expect(await reached(granted)).toEqual([]);
+    expect((await reached(onOwnNetwork)).map((message) => message.messageId)).toEqual([
+      "health-answer",
+      "health-answer",
+    ]);
+    await pool.query(`UPDATE threads SET "healthReadAt" = NULL WHERE id = 'synthetic-thread'`);
+    await pool.query(`DELETE FROM messages WHERE id = 'health-answer';
+      DELETE FROM threads WHERE id = 'health-chat'`);
   });
   it("keeps query-specific continuation available after a narrower empty query in the 10k corpus", async () => {
     await pool.query(`INSERT INTO messages SELECT 'continuation-' || n, 'synthetic-thread', n, 'user', NULL, NULL,

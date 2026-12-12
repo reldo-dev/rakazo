@@ -76,6 +76,7 @@ export * from "./deployment/compose-update.js";
 export * from "./deployment/env-flag.js";
 export * from "./deployment/self-update.js";
 export * from "./devices/user-device-client.js";
+export * from "./health/sleep-nights.js";
 export * from "./integrations/app-connect.js";
 export * from "./integrations/cloud-agent.js";
 export * from "./integrations/connected-apps.js";
@@ -150,6 +151,7 @@ export * from "./primitives/retry-policy.js";
 export * from "./primitives/search.js";
 export * from "./primitives/text-hash.js";
 export {
+  DAY_MS,
   formatShortHistoryDate,
   isEndOfZonedDay,
   validTimezoneOrUtc,

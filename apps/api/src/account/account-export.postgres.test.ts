@@ -116,6 +116,7 @@ describePostgres("account export (PostgreSQL)", () => {
           userId: exporter,
           botId: `mine-${suffix}`,
           historyCompactionSummary: "Summary mentions PERIWINKLE",
+          healthReadAt: new Date("2026-03-10T08:00:00.000Z"),
         },
       });
       const firstMessage = await createThreadMessage(prisma, {
@@ -373,7 +374,10 @@ describePostgres("account export (PostgreSQL)", () => {
       owned.filter(
         (record): record is Extract<AccountExportRecord, { type: T }> => record.type === type,
       );
-    expect(owns("thread")[0]!.historyCompactionSummary).toBe("Summary mentions PERIWINKLE");
+    expect(owns("thread")[0]).toMatchObject({
+      historyCompactionSummary: "Summary mentions PERIWINKLE",
+      healthReadAt: "2026-03-10T08:00:00.000Z",
+    });
     expect(owns("thread")[1]).toMatchObject({
       id: `zz-helper-${suffix}`,
       botId: null,

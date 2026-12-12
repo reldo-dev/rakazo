@@ -144,6 +144,12 @@ model User {
   workActivityTokens          WorkActivityToken[]
   workActivityStartTokens     WorkActivityStartToken[]
   trustedLinkSites            TrustedLinkSite[]
+  healthDailyValues           HealthDailyValue[]
+  healthSleepNights           HealthSleepNight[]
+  healthWorkouts              HealthWorkout[]
+  healthSyncStates            HealthSyncState[]
+  healthBotAccess             HealthBotAccess[]
+  healthDataGeneration        HealthDataGeneration?
   feedbackReports             FeedbackReport[]
   emailSends                  EmailSend[]
   botEmailSends               BotEmailSend[]
@@ -1277,6 +1283,107 @@ model FeedbackReport {
   @@map("feedback_reports")
 }
 
+/// One local day of one Apple Health metric, as Health aggregated it on the owner's phone
+/// (HEALTH_METRICS in contracts). Discrete metrics fill average, min, max and last; cumulative
+/// ones fill total; a check constraint allows exactly one of the two shapes.
+/// Health values are plain numbers, not content-encrypted: content keys belong to a Space and
+/// these rows belong to a user in every Space, and a sync replaces them by date range. Only their
+/// user reads them (user-only row security), so protect the database's disk and backups.
+model HealthDailyValue {
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  metric  String
+  date    DateTime @db.Date
+  average Float?
+  min     Float?
+  max     Float?
+  last    Float?
+  total   Float?
+
+  @@id([userId, metric, date])
+  @@map("health_daily_values")
+}
+
+/// One night's main sleep from one source, keyed by the local date it ended on (sleepNights in core).
+model HealthSleepNight {
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date          DateTime @db.Date
+  startAt       DateTime
+  endAt         DateTime
+  asleepMinutes Int
+  inBedMinutes  Int?
+  deepMinutes   Int?
+  coreMinutes   Int?
+  remMinutes    Int?
+  awakeMinutes  Int?
+  source        String
+
+  @@id([userId, date])
+  @@map("health_sleep_nights")
+}
+
+/// One Health workout under Health's own id, dated by the local day it started on.
+model HealthWorkout {
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id               String   @db.Uuid
+  date             DateTime @db.Date
+  startAt          DateTime
+  endAt            DateTime
+  activity         String
+  durationMinutes  Float
+  energyKcal       Float?
+  distanceKm       Float?
+  averageHeartRate Float?
+  source           String
+
+  @@id([userId, id])
+  @@index([userId, date])
+  @@map("health_workouts")
+}
+
+/// What the phone has uploaded for one metric: the local days its snapshots answered for, when
+/// the last one arrived, and when Health's newest sample of the metric was recorded. No row
+/// means the metric never synced, which is not the same as synced with no samples.
+model HealthSyncState {
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  metric         String
+  coveredFrom    DateTime  @db.Date
+  coveredThrough DateTime  @db.Date
+  syncedAt       DateTime
+  latestSampleAt DateTime?
+  /// The phone's time zone at the last upload: its local days are the stored dates.
+  timeZone       String
+
+  @@id([userId, metric])
+  @@map("health_sync_states")
+}
+
+/// How many times the user deleted their stored Health data; no row means never. A phone that
+/// synced under another number has nothing of its uploads left, so it uploads its history again.
+model HealthDataGeneration {
+  userId     String @id
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  generation Int
+
+  @@map("health_data_generations")
+}
+
+/// A bot its owner lets read their Health data. No row means it may not.
+model HealthBotAccess {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  botId     String
+  bot       Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, botId])
+  @@index([botId])
+  @@map("health_bot_access")
+}
+
 /// A site one user opens from chat links without the external-link prompt, in every space.
 /// Never consulted for what a bot may fetch: those are action approval rules.
 model TrustedLinkSite {
@@ -1400,6 +1507,7 @@ model Bot {
   memberMemoryDocuments MemberMemoryDocument[]
   memorySuggestions     MemorySuggestion[]
   routines          Routine[]
+  healthAccess      HealthBotAccess[]
   scratchpadItems   ScratchpadItem[]
   taughtSkills      TaughtSkill[]
   memoryDocuments   MemoryDocument[]
@@ -1530,6 +1638,9 @@ model Thread {
   historyCompactionGeneration Int        @default(0)
   /// After a summary came back over the size limit, compaction waits until nextMessageSeq reaches this.
   historyCompactionRetryAfterSeq Int?
+  /// When a bot first read the owner's Health data here. From then on the chat's turns, summaries
+  /// and backups stay on models on the owner's own network, and nothing is kept in semantic memory.
+  healthReadAt                DateTime?
   reads                       ThreadRead[]
   messages                    Message[]
   prunedMessageNonces         PrunedMessageNonce[]
