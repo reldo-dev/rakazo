@@ -10,6 +10,7 @@ import { botsRpc } from "../bots/bots-rpc.js";
 import { serverRpc } from "../clients/server-rpc.js";
 import { computersRpc } from "../computers/computers-rpc.js";
 import { devicesRpc } from "../devices/devices-rpc.js";
+import { healthRpc } from "../health/health-rpc.js";
 import { integrationsRpc } from "../integrations/integrations-rpc.js";
 import { meetingCalendarRpc } from "../meetings/calendar.js";
 import { meetingsRpc } from "../meetings/meetings.js";
@@ -28,6 +29,7 @@ export const appContract = {
   ...serverRpc,
   ...computersRpc,
   ...devicesRpc,
+  ...healthRpc,
   ...modelsRpc,
   ...botsRpc,
   ...threadsRpc,

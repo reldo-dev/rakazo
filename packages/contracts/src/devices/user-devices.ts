@@ -12,8 +12,8 @@ export const USER_DEVICE_SESSION_PATH = `${USER_DEVICE_PATH}/self/session`;
 
 export const userDevicePairRequest = z.object({
   name: z.string().min(1).max(128),
-  /** An Android phone pairs as a phone; every other platform is a computer. */
-  platform: z.enum(["darwin", "win32", "linux", "android"]),
+  /** Android and iOS pair as phones; every other platform is a computer. */
+  platform: z.enum(["darwin", "win32", "linux", "android", "ios"]),
   /** A random request key reused when a pairing response is lost; never a bearer credential. */
   pairingKey: z
     .string()

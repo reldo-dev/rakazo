@@ -204,7 +204,9 @@ export function mountUserDeviceRoutes(app: Hono, deps: UserDeviceRouteDeps) {
       : createUserDeviceToken();
     const tokenHash = hashUserDeviceToken(token);
     const kind =
-      input.data.platform === "android" ? PAIRED_DEVICE_KIND.mobile : PAIRED_DEVICE_KIND.computer;
+      input.data.platform === "android" || input.data.platform === "ios"
+        ? PAIRED_DEVICE_KIND.mobile
+        : PAIRED_DEVICE_KIND.computer;
     const device = await runAsSystem("pair a user device", () =>
       prisma.$transaction(async (tx) => {
         // Hold the account's pairing lock across the count and the insert, so pairings

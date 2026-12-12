@@ -21,7 +21,8 @@ import { ReplyQuotesSchema, ThreadMessageSchema } from "../threads/thread-messag
  *
  * Content is decrypted. Ids are the source install's; an import gives every row a new id and
  * rewrites references, including ids inside message blocks. Credentials, integrations, runs,
- * billing, computers and page links are not exported: they belong to the source install.
+ * billing, computers and page links are not exported: they belong to the source install. Synced
+ * Apple Health values are not exported either: the phone uploads them again once it pairs.
  */
 /** A page version number, within the database's 32-bit column. */
 const PageVersionNumber = z.number().int().positive().max(2_147_483_647);
@@ -119,6 +120,8 @@ export const AccountExportRecordSchema = z.discriminatedUnion("type", [
     memberBotName: z.string().optional(),
     historyCompactedUpToSeq: z.number().int().nullable(),
     historyCompactionSummary: z.string().nullable(),
+    /** Set once a bot read the exporter's Health data here. Absent from older archives. */
+    healthReadAt: IsoDate.nullable().optional(),
     createdAt: IsoDate,
   }),
   z.object({

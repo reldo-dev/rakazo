@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { HealthReadInput, HealthReadResult } from "../health/health.js";
 
 export const APP_USAGE_TODAY = "app_usage.today";
 
@@ -36,6 +37,8 @@ const AppUsageTodayResult = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("unavailable") }),
 ]);
 
+export const HEALTH_SUMMARY = "health.summary";
+
 /**
  * What paired devices can be asked to do. Each action has one version, its input and its result;
  * adding an action adds an entry here and a native implementation, nothing else in the router.
@@ -47,9 +50,15 @@ export const DeviceActions = {
     input: z.strictObject({ app: z.string().trim().min(1).max(100).optional() }),
     result: AppUsageTodayResult,
   },
+  [HEALTH_SUMMARY]: {
+    version: 1,
+    platforms: ["ios"],
+    input: HealthReadInput,
+    result: HealthReadResult,
+  },
 } as const;
 
-export const DeviceActionId = z.enum([APP_USAGE_TODAY]);
+export const DeviceActionId = z.enum([APP_USAGE_TODAY, HEALTH_SUMMARY]);
 export type DeviceActionId = z.infer<typeof DeviceActionId>;
 export type DeviceActionResult<A extends DeviceActionId> = z.infer<
   (typeof DeviceActions)[A]["result"]
