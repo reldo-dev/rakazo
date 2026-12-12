@@ -59,18 +59,23 @@ about ten seconds for it.
 
 A bot reads Health only when all of this holds:
 
-- The chat is your own private chat with the bot. A bot has private chats when **Conversations**
-  in its settings is **Private per member**. A bot's shared chat never reads Health, even while
-  you are the only person in the Space, because whoever joins later reads all of it. Nobody else
-  ever reads a private chat, so inviting people to a Space changes nothing about Health.
+- Only you can read the chat. That is your own private chat with the bot, which a bot has when
+  **Conversations** in its settings is **Private per member**, or the bot's shared chat while you
+  are the only member of its Space. Nobody else ever reads a private chat, so inviting people
+  changes nothing about it.
 - You allowed that bot. No bot may read Health until you do. The switches list your bots that
-  have private chats: under **This phone** on the iPhone, and under **Bots that can read Apple
-  Health** in **Settings → Computers** on web, with what has synced per metric.
-- The bot is yours, and the run is your own message in the app or a scheduled routine you made
-  in that private chat. Webhooks, watches, chat apps, other bots and other members never read it.
+  have a chat only you read: under **This phone** on the iPhone, and under **Bots that can read
+  Apple Health** in **Settings → Computers** on web, with what has synced per metric.
+- The bot is yours, and the run is your own message in the app or a scheduled routine of yours
+  in that chat. Webhooks, watches, chat apps, other bots and other members never read it.
 - The bot runs on a model your server reaches on your own network: Rakazo's local models, or an
   OpenAI-compatible endpoint on a private address or a host listed in
   `RAKAZO_OPENAI_COMPAT_PRIVATE_HOSTS`.
+
+Once a shared chat holds Health answers, its Space takes nobody else until you clear that chat:
+an invite link can't be made or accepted, nobody can be added, and an admin can't remove you from
+the organization, since that hands your Space to them. Making the bot private doesn't lift this,
+because the shared chat comes back when the bot is shared again.
 
 A chat that received Health answers stays on such models. A turn there on a hosted model fails
 with a message that says so, hosted backup models are skipped, and the chat is left out of semantic
