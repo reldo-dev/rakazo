@@ -4,6 +4,7 @@ import { blocksToAgentHistoryText, botMessageContext, sliceWellFormed } from "@r
 import type { PrismaClient } from "@rakazo/db";
 import { recordUsage, runAsTenant, storedMessageBlocks } from "@rakazo/db";
 import { getLogger, unwrapJobPayload } from "@rakazo/logging";
+import { modelKeepsHealthPrivate } from "../../health/health-access.js";
 import type {
   ConfiguredMemoryProvider,
   MemoryProviderResolver,
@@ -433,6 +434,12 @@ export async function compactHistory(
     getLogger().info(`history.compact skipped for thread ${threadId}: no usable summarizer model`);
     return;
   }
+  // A chat that holds Health answers is summarized only by a model on the owner's own network.
+  // Without one the messages stay as they are and a later run asks again.
+  if (thread.healthReadAt && !modelKeepsHealthPrivate(model)) {
+    getLogger().info(`history.compact skipped for thread ${threadId}: no private summarizer model`);
+    return;
+  }
 
   let summary = "";
   let runtimeReportedFailure = false;
@@ -531,8 +538,9 @@ export async function compactHistory(
   // Local compaction is first-party behavior and must not depend on an optional external store.
   // Private member chats never write summaries to Space-owned external semantic memory.
   // Saving only after the compare-and-set also prevents losing workers from creating duplicates.
+  // A chat that holds Health answers keeps its summary out of external memory too.
   let semanticMemory: ConfiguredMemoryProvider | null = null;
-  if (!isPrivateMemberThread) {
+  if (!isPrivateMemberThread && !thread.healthReadAt) {
     try {
       semanticMemory = await deps.memoryProviders.resolve(thread.spaceId);
     } catch (error) {

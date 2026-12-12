@@ -207,10 +207,18 @@ export async function retainRunConversation(
   if (!run?.sourceMessageId) return done;
   const thread = await deps.prisma.thread.findUnique({
     where: { id: run.threadId },
-    select: { botId: true, groupId: true, spaceId: true, historyCompactionGeneration: true },
+    select: {
+      botId: true,
+      groupId: true,
+      spaceId: true,
+      historyCompactionGeneration: true,
+      healthReadAt: true,
+    },
   });
   if (!thread || thread.spaceId !== run.spaceId || (thread.botId !== run.botId && !thread.groupId))
     return done;
+  // A chat that holds Health answers teaches the memory service nothing, this turn included.
+  if (thread.healthReadAt) return done;
   const inGroup = Boolean(thread.groupId);
   const configured = await deps.memoryProviders.resolve(run.spaceId);
   const provider = configured?.provider;

@@ -1,6 +1,7 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { HEALTH_CHAT_NEEDS_PRIVATE_MODEL } from "../../health/health-run.js";
 import { withModelRoles } from "../../models/model-roles.test-support.js";
 import { serializeModelSecret } from "../../models/model-secret.js";
 import { OAUTH_RECONNECT_REQUIRED_ERROR } from "../../runtime/pi/models/pi-oauth.js";
@@ -66,10 +67,13 @@ async function runTurn({
   primaryConnected,
   backupConnected = true,
   creditPrimary = false,
+  healthReadAt = null,
 }: {
   primaryConnected: boolean;
   backupConnected?: boolean;
   creditPrimary?: boolean;
+  /** Set when a bot read the owner's Health data in this chat. */
+  healthReadAt?: Date | null;
 }) {
   if (creditPrimary)
     vi.stubEnv(
@@ -207,6 +211,7 @@ async function runTurn({
           historyCompactionSummary: null,
           historyCompactedUpToSeq: null,
           nextMessageSeq: 2,
+          healthReadAt,
         })),
       },
       steeringMessage: {
@@ -372,6 +377,18 @@ describe("a main model that cannot start runs on the member's backup", () => {
       promptVersion: promptVersion(),
     });
     expect(finalizeRun).not.toHaveBeenCalledWith(expect.objectContaining({ outcome: "failed" }));
+  });
+
+  it("starts no hosted model in a chat that holds Health answers", async () => {
+    const { runtimeRun, finalizeRun } = await runTurn({
+      primaryConnected: false,
+      healthReadAt: stamp,
+    });
+
+    expect(runtimeRun).not.toHaveBeenCalled();
+    expect(finalizeRun).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "failed", error: HEALTH_CHAT_NEEDS_PRIVATE_MODEL }),
+    );
   });
 
   it("starts on the backup when the provider rejects the main model's sign-in", async () => {

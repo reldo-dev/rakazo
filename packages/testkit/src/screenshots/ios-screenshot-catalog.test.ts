@@ -26,7 +26,9 @@ const UNCOVERED: Record<string, string> = {
   share: "Android only: iOS has no share extension yet",
   "bot-templates/share":
     "opens from a bot's own menu with its id; the catalog flow does not open one yet",
-  "this-phone": "Android only: iOS has no app usage action yet",
+  "health/data":
+    "opens from This phone after Apple Health syncs; the catalog fixtures pair no phone",
+  "this-phone": "shows Apple Health only for a paired phone; the catalog fixtures pair none",
 };
 
 /** Route names under app/, without route groups, layouts, or Expo Router hooks. */

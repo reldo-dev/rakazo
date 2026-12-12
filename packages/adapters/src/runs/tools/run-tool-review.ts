@@ -13,6 +13,7 @@ import { ownComputerReviewArgs, redactToolArgsForReview } from "../../approvals/
 import type { AutoReviewCandidate } from "../../approvals/auto-review-backups.js";
 import { reviewWithBackups } from "../../approvals/auto-review-backups.js";
 import { changedTextReviewArgs } from "../../approvals/changed-text-review-args.js";
+import { modelKeepsHealthPrivate } from "../../health/health-access.js";
 import type { RunContext, RunTrust } from "../assembly/run-context.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { autoReviewCheckerProvider, includedAutoReviewChecker } from "../turn/run-auto-review.js";
@@ -162,24 +163,32 @@ export async function reviewToolCall(
       checker.model === included.model &&
       !checker.credentialId &&
       !checker.creditOfferingId;
+    const candidates: AutoReviewCandidate[] = [
+      ...(checker
+        ? [{ ...checker, role: memberChecker ? ("member" as const) : ("default" as const) }]
+        : injectedReview
+          ? [{ provider: "injected", model: "injected", role: "default" as const }]
+          : []),
+      ...(reviewSettings?.backups.map((choice) => ({
+        provider: choice.provider,
+        model: choice.modelId,
+        thinkingLevel: choice.thinkingLevel,
+        credentialId: choice.credentialId,
+        creditOfferingId: choice.creditOfferingId,
+        role: "backup" as const,
+      })) ?? []),
+      // A member's unusable choice falls back to the deployment's included reviewer.
+      ...(included && !includedIsPrimary ? [{ ...included, role: "default" as const }] : []),
+    ];
+    // A review sends the call and the owner's words to the reviewer's model, and either may hold
+    // Health values. With no reviewer on the owner's own network, the owner decides.
+    const reviewers = ctx.source.healthPrivate
+      ? candidates.filter(({ provider }) => modelKeepsHealthPrivate({ provider }))
+      : candidates;
+    if (ctx.source.healthPrivate && !reviewers.length)
+      return { decision: "ask", reason: undefined };
     const judge = await reviewWithBackups(
-      [
-        ...(checker
-          ? [{ ...checker, role: memberChecker ? ("member" as const) : ("default" as const) }]
-          : injectedReview
-            ? [{ provider: "injected", model: "injected", role: "default" as const }]
-            : []),
-        ...(reviewSettings?.backups.map((choice) => ({
-          provider: choice.provider,
-          model: choice.modelId,
-          thinkingLevel: choice.thinkingLevel,
-          credentialId: choice.credentialId,
-          creditOfferingId: choice.creditOfferingId,
-          role: "backup" as const,
-        })) ?? []),
-        // A member's unusable choice falls back to the deployment's included reviewer.
-        ...(included && !includedIsPrimary ? [{ ...included, role: "default" as const }] : []),
-      ],
+      reviewers,
       async (checker) => {
         const provider = await checkerProvider(checker);
         return provider.review(reviewRequest, reviewContext);

@@ -478,7 +478,14 @@ export async function connectRun(
 ) {
   const { executorDeps } = services;
   const { deps, run, runId, fence, computerLease, lease } = hold;
-  const { bot, configuredMemory, privateMemberUserId, storedConnections, thread } = parts.records;
+  const {
+    bot,
+    configuredMemory,
+    conversationThread,
+    privateMemberUserId,
+    storedConnections,
+    thread,
+  } = parts.records;
   const runAbortController = new AbortController();
   hold.abort.controller = runAbortController;
   if (!lease.valid) runAbortController.abort();
@@ -517,10 +524,12 @@ export async function connectRun(
   const memoryScope = configuredMemory
     ? effectiveMemoryScope(bot.memoryScope, configuredMemory.defaultScope)
     : null;
-  // A member's private chat sends nothing to the Space's outside memory connection.
-  const semanticMemory: SemanticMemoryProvider | null = privateMemberUserId
-    ? null
-    : (configuredMemory?.provider ?? null);
+  // A member's private chat sends nothing to the Space's outside memory connection, and neither
+  // does a chat that holds Health answers: a recall sends the service the owner's question.
+  const semanticMemory: SemanticMemoryProvider | null =
+    privateMemberUserId || thread.healthReadAt || conversationThread.healthReadAt
+      ? null
+      : (configuredMemory?.provider ?? null);
 
   await deps.events.append({
     spaceId: run.spaceId,

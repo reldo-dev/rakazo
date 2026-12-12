@@ -207,6 +207,8 @@ function harness(
     defaultScope?: "isolated" | "shared";
     /** The thread was deleted. */
     threadGone?: boolean;
+    /** A bot read the owner's Health data in this chat. */
+    healthReadAt?: Date;
   } = {},
 ) {
   const generations = options.generations ?? [3, 3];
@@ -232,6 +234,7 @@ function harness(
               spaceId: "space-1",
               groupId: options.groupId ?? null,
               historyCompactionGeneration: generations.shift() ?? 3,
+              healthReadAt: options.healthReadAt ?? null,
             },
       ),
     },
@@ -603,6 +606,12 @@ describe("retainRunConversation", () => {
       }),
       expect.any(Object),
     );
+  });
+
+  it("sends nothing from a chat that holds Health answers", async () => {
+    const { deps, provider } = harness({ healthReadAt: new Date("2026-03-10T08:00:00Z") });
+    await retainRunConversation(deps, "run-1");
+    expect(provider.retainConversation).not.toHaveBeenCalled();
   });
 
   it("does not retain a turn before the bot has replied", async () => {

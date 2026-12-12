@@ -24,6 +24,7 @@ describe("connecting a run", () => {
       const records = {
         bot: { id: "bot-1" },
         thread: { id: "thread-1" },
+        conversationThread: { id: "thread-1" },
         configuredMemory: null,
         storedConnections: [],
       } as unknown as ConnectRunInput[2]["records"];
@@ -42,6 +43,41 @@ describe("connecting a run", () => {
     } finally {
       process.off("unhandledRejection", unhandled);
     }
+  });
+});
+
+describe("a run's outside memory service", () => {
+  const provider = { describe: () => ({ capabilities: {} }) };
+  const connect = async (healthReadAt: Date | null) => {
+    const hold = {
+      deps: { events: { append: async () => undefined } },
+      run: { spaceId: "space-1", userId: "user-1", trigger: "user", routineId: null },
+      runId: "run-1",
+      fence: 1,
+      computerLease: null,
+      lease: { valid: true },
+      abort: { controller: null },
+    } as unknown as ConnectRunInput[1];
+    const records = {
+      bot: { id: "bot-1", memoryScope: null },
+      thread: { id: "helper-thread", healthReadAt: null },
+      conversationThread: { id: "thread-1", healthReadAt },
+      configuredMemory: { provider, defaultScope: "isolated" },
+      storedConnections: [],
+    } as unknown as ConnectRunInput[2]["records"];
+    const connected = await connectRun(
+      { executorDeps: {} } as unknown as ConnectRunInput[0],
+      hold,
+      {
+        records,
+      },
+    );
+    return connected.semanticMemory;
+  };
+
+  it("is left out of a chat that holds Health answers", async () => {
+    expect(await connect(null)).toBe(provider);
+    expect(await connect(new Date("2026-02-01T00:00:00Z"))).toBeNull();
   });
 });
 

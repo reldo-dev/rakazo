@@ -77,6 +77,7 @@ import { contentRoutes } from "./routes/content.js";
 import { createRouterContext } from "./routes/context.js";
 import { credentialProviderRoutes } from "./routes/credential-providers.js";
 import { devicesRoutes } from "./routes/devices.js";
+import { healthRoutes } from "./routes/health.js";
 import { mailRoutes } from "./routes/mail.js";
 import { mcpRoutes } from "./routes/mcp.js";
 import { memoryRoutes } from "./routes/memory.js";
@@ -266,6 +267,7 @@ export function createRouter(deps: RouterDeps) {
     ...onboardingRoutes(ctx),
     ...availabilityRoutes(ctx),
     ...devicesRoutes(ctx),
+    ...healthRoutes(ctx),
     ...connectionsRoutes(ctx),
     ...messagingRoutes(ctx),
     ...contentRoutes(ctx),

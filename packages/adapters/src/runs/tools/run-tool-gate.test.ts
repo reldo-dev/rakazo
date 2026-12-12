@@ -129,6 +129,74 @@ describe("gateToolCall: a login that asks first", () => {
   });
 });
 
+describe("gateToolCall: text handed to another bot or agent, or saved to memory", () => {
+  const handOff = (name: string, source: { healthPrivate: boolean }, neverAsk = false) => {
+    const args = { bot_id: "bot-2", message: "Resting heart rate was 52 this week." };
+    const executionId = JSON.stringify(["pi-tool", "main", "call-1"]);
+    const request = {
+      name,
+      args,
+      executionId,
+      connectorCall: { tool: name, args, executionId, route: undefined },
+      effectRequest: args,
+      replayEffectToolName: name,
+      heldForApproval: false,
+      settingsChange: false,
+      ignoresAllowRules: false,
+    } as unknown as ToolRequest;
+    const ctx = {
+      deps: { prisma: { attempt: { count: async () => 1 } } },
+      run: { id: "run-1", userId: "user-1", spaceId: "space-1", trigger: "user" },
+      runId: "run-1",
+      bot: { id: "bot-1", name: "Helper" },
+      thread: { id: "thread-1" },
+      context: { signal: new AbortController().signal },
+      source: { ownerStartedRun: true, ...source },
+      tools: { connector: new Map(), connectedPlugins: [] },
+      state: {
+        tainted: false,
+        effects: { consumedIds: new Set(), counts: new Map(), occurrences: [] },
+      },
+      trust: {
+        loadApprovalRules: async () => [
+          { effect: "always_allow", matchKind: "tool", matchValue: name },
+        ],
+        loadAutoReviewPreference: async () => ({ enabled: false, skipApprovals: neverAsk }),
+        receivedOutsideMessage: async () => false,
+      },
+    };
+    plans.length = 0;
+    return gateToolCall(ctx as never, request, undefined).then(
+      () => plans[0],
+      () => plans[0],
+    );
+  };
+  const tools = [
+    "message_bot",
+    "handoff_to_bot",
+    "post_to_group",
+    "message_agent",
+    "cloud_agent_launch",
+    "cloud_agent_reply",
+    "spawn_bot",
+    "create_child_routine",
+    // Memory is read by other chats, on whatever model they run on.
+    "remember",
+    "suggest_team_learning",
+  ];
+
+  it("waits for the owner in a run that may hold Health values, and is refused where nobody is asked", async () => {
+    for (const name of tools) {
+      expect(await handOff(name, { healthPrivate: true })).toBe("ask");
+      expect(await handOff(name, { healthPrivate: true }, true)).toBe("deny");
+    }
+  });
+
+  it("follows the owner's rules in any other run", async () => {
+    for (const name of tools) expect(await handOff(name, { healthPrivate: false })).toBe("allow");
+  });
+});
+
 describe("gateToolCall: typing into a page after outside content, in Auto", () => {
   const typed = (
     state: { pageUrl?: string; pageUrlUncertain?: boolean },

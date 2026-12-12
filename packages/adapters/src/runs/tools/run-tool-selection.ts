@@ -18,6 +18,7 @@ import {
   connectCredentialProxyTool,
 } from "../../credential-proxy/credential-proxy.tool-definition.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
+import { READ_HEALTH_TOOL } from "../../health/read-health.tool-definition.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import { selectMemoryTools } from "../../memory/memory-tools.js";
 import {
@@ -263,6 +264,8 @@ export function selectBuiltinToolsForRun(options: {
   userComputerScreen?: boolean;
   /** One of their paired phones lets bots read its app usage. */
   phoneAppUsage?: boolean;
+  /** The owner let this bot read their Apple Health data, and only they and a model on their own network see this chat. */
+  readHealth?: boolean;
   /** The bot has an email address and this run is its owner's own, outside any group or channel. */
   emailInbox?: boolean;
   /** This server receives email and the bot has no address yet. */
@@ -307,7 +310,8 @@ export function selectBuiltinToolsForRun(options: {
         ),
         options.trigger,
       ),
-      options.semanticMemoryEnabled,
+      // What a run reads from Health must not leave in a query or a saved fact.
+      options.semanticMemoryEnabled && !options.readHealth,
       Boolean(options.semanticMemoryForgets),
       Boolean(options.semanticMemoryReflects),
     ),
@@ -355,6 +359,7 @@ export function selectBuiltinToolsForRun(options: {
       (options.userComputer || options.userComputerScreen || tool.name !== "user_computer_list") &&
       (options.userComputerScreen || !USER_COMPUTER_SCREEN_TOOLS.has(tool.name)) &&
       (options.phoneAppUsage || tool.name !== PHONE_APP_USAGE_TOOL) &&
+      (options.readHealth || tool.name !== READ_HEALTH_TOOL) &&
       (options.routineItemsEnabled || tool.name !== ROUTINE_ITEMS_TOOL) &&
       // Already on a call, or reached through a messaging channel that cannot ring.
       ((options.phoneCallsEnabled &&

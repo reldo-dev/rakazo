@@ -27,11 +27,6 @@ import {
 } from "../../bots/update-bot-patch.js";
 import { validCloudAgentArgs } from "../../cloud-agents/cloud-agent-tools.js";
 import { externalLoginUseRefusal } from "../../credential-providers/external-login-use.js";
-import { resolvePhoneTarget } from "../../devices/tools/phone-app-usage.js";
-import {
-  PHONE_APP_USAGE_TOOL,
-  phoneAppUsageArgs,
-} from "../../devices/tools/phone-app-usage.tool-definition.js";
 import { sanitizeConnectorError } from "../../integrations/connector-safety.js";
 import { paidRequestEffect, restorePaidRequest } from "../../payments/paid-request.js";
 import type { PurchaseApproval, UncheckedPress } from "../../payments/purchase-gate.js";
@@ -41,7 +36,6 @@ import {
   purchaseApprovalOf,
   purchaseCardSummary,
 } from "../../payments/purchase-gate.js";
-import { routineRunUsesOwnerComputer } from "../../routines/routine-owner-computer.js";
 import { reachesManagedRoutines } from "../../routines/routine-target.js";
 import { canonicalToolEvents } from "../../routines/routine-triggers.js";
 import { listVaultItems } from "../../secrets/bot-secrets.js";
@@ -73,6 +67,7 @@ import {
 } from "../lifecycle/run-effects.js";
 import { fleetPrepareDeps } from "../turn/run-model.js";
 import { refusal } from "../turn/tool-refusal.js";
+import { ownerDeviceRefusal, preparePhoneTool } from "./run-tool-request-devices.js";
 import { dispatchToolName, FLEET_WRITE_TOOL_NAMES_SET } from "./run-tool-selection.js";
 import {
   prepareApprovalRuleSuggestion,
@@ -115,30 +110,6 @@ export interface ToolRequest {
 }
 
 type ToolError = { error: string };
-
-/**
- * Why the owner's own device is off in this run even though the run is theirs: a routine whose
- * permission was turned off or edited mid-run, or a routine or webhook task handed to the run.
- */
-async function ownerDeviceRefusal(
-  ctx: RunContext,
-  device: "computer" | "phone",
-): Promise<string | undefined> {
-  const { prisma } = ctx.deps;
-  if (ctx.source.ownerComputerRoutine && !(await routineRunUsesOwnerComputer(prisma, ctx.run)))
-    return `This routine no longer has permission to use the user's ${device}.`;
-  const handedOver = await prisma.steeringMessage.findFirst({
-    where: {
-      runId: ctx.runId,
-      claimedAt: { not: null },
-      originTrigger: { in: ["routine", "webhook"] },
-    },
-    select: { id: true, originTrigger: true },
-  });
-  if (!handedOver) return undefined;
-  const joined = handedOver.originTrigger === "webhook" ? "A webhook" : "A routine";
-  return `${joined} joined this run, so the user's ${device} is off until the run ends.`;
-}
 
 /** A prepare-step refusal: a plain error, or a result that ends the turn on a repeat. */
 type PrepareRefusal = ToolError | TerminatingToolResult;
@@ -496,17 +467,10 @@ export async function prepareToolRequest(
     const refused = await ownerDeviceRefusal(ctx, "computer");
     if (refused) return refusal("user_computer_unavailable", refused);
   }
-  if (name === PHONE_APP_USAGE_TOOL) {
-    const owner = ctx.source.userComputerOwner;
-    if (!owner || isSubagentToolExecution(executionId))
-      return refusal("phone_unavailable", "The user's phone is not available in this run.");
-    const refused = await ownerDeviceRefusal(ctx, "phone");
-    if (refused) return refusal("phone_unavailable", refused);
-    const input = phoneAppUsageArgs.safeParse(args);
-    if (!input.success) return refusal("phone_args_invalid", input.error.issues[0]!.message);
-    const target = await resolvePhoneTarget(deps.prisma, owner, input.data.phone);
-    if ("error" in target) return refusal("phone_unavailable", target.error);
-    args = { ...input.data, phone: target.deviceId };
+  const phone = await preparePhoneTool(ctx, name, args, executionId);
+  if (phone && "error" in phone) return phone;
+  if (phone) {
+    args = phone.args;
     request.effectRequest = args;
   }
   // The card shows and the effect stores the events in their short form, so padding can't hide one.

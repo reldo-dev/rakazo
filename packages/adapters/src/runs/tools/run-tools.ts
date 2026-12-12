@@ -17,6 +17,8 @@ import {
 } from "../../credential-proxy/credential-proxy-tools.js";
 import { phoneAppUsage } from "../../devices/tools/phone-app-usage.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
+import { readHealth } from "../../health/read-health.js";
+import { READ_HEALTH_TOOL } from "../../health/read-health.tool-definition.js";
 import { listChatTranscripts, readChatMeeting } from "../../meetings/meeting-chat.js";
 import {
   meetingTranscriptArgs,
@@ -122,6 +124,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(emailTools),
   ...personalCalendarTools.map(({ name }) => [name, calendarTool] as const),
   [PHONE_APP_USAGE_TOOL, phoneAppUsage],
+  [READ_HEALTH_TOOL, readHealth],
   [
     READ_USAGE,
     async (ctx, call) => {
@@ -341,6 +344,10 @@ async function dispatchTool(
     !ctx.tools.offered.some((tool) => tool.name === name)
   ) {
     return refuse(refusal("phone_calls_unavailable", `${name} is not available in this run.`));
+  }
+  // Health is offered only to a bot its owner allowed, in their private chat, on a model on their own network.
+  if (name === READ_HEALTH_TOOL && !ctx.tools.offered.some((tool) => tool.name === name)) {
+    return refuse(refusal("health_unavailable", `${name} is not available in this run.`));
   }
   if (COMPUTER_TOOL_NAMES.has(name) && ctx.computer?.available === false) {
     return refuse(refusal("computer_unavailable", computerUnavailableToolReason(name)));

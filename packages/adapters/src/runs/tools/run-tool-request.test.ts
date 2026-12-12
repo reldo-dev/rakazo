@@ -908,6 +908,80 @@ describe("the user's phone after a routine or webhook joined the run", () => {
   });
 });
 
+describe("a Health read is checked again on every call", () => {
+  function healthCall({
+    reader = { owner: "user-1", live: true } as { owner: string; live: boolean } | null,
+    allowed = true,
+    outsideMessage = false,
+    phones = [{ id: "phone-1", name: "iPhone" }],
+  } = {}) {
+    const findPhones = vi.fn(async () => phones);
+    const ctx = {
+      deps: {
+        prisma: {
+          steeringMessage: { findFirst: vi.fn(async () => null) },
+          healthBotAccess: { count: vi.fn(async () => (allowed ? 1 : 0)) },
+          userDevice: { findMany: findPhones },
+        },
+      },
+      run: { trigger: reader?.live === false ? "routine" : "user", routineId: "routine-1" },
+      bot: { id: "bot-1" },
+      state: {},
+      runId: "run-1",
+      trust: { receivedOutsideMessage: async () => outsideMessage },
+      source: {
+        messagingChannelRun: false,
+        ownerComputerRoutine: false,
+        healthReader: reader ?? undefined,
+      },
+    };
+    const request = {
+      name: "read_health",
+      args: { metrics: ["sleep"], days: 3 } as Record<string, unknown>,
+      executionId: JSON.stringify(["pi-tool", "main", "call-1"]),
+    } as ToolRequest;
+    return { ctx, request, findPhones };
+  }
+
+  it("asks the owner's one phone first in a run they are waiting on", async () => {
+    const { ctx, request } = healthCall();
+    await expect(prepareToolRequest(ctx as never, request)).resolves.toBeUndefined();
+    expect(request.args).toEqual({ metrics: ["sleep"], days: 3, phone: "phone-1" });
+  });
+
+  it("reads only what is stored in a routine, or when several phones could answer", async () => {
+    const routine = healthCall({ reader: { owner: "user-1", live: false } });
+    await expect(
+      prepareToolRequest(routine.ctx as never, routine.request),
+    ).resolves.toBeUndefined();
+    expect(routine.request.args).toEqual({ metrics: ["sleep"], days: 3 });
+    expect(routine.findPhones).not.toHaveBeenCalled();
+
+    const several = healthCall({
+      phones: [
+        { id: "phone-1", name: "iPhone" },
+        { id: "phone-2", name: "Old iPhone" },
+      ],
+    });
+    await expect(
+      prepareToolRequest(several.ctx as never, several.request),
+    ).resolves.toBeUndefined();
+    expect(several.request.args).toEqual({ metrics: ["sleep"], days: 3 });
+  });
+
+  it.each([
+    ["a bot its owner took off the list", { allowed: false }, /has not let this bot/],
+    ["a run someone else's message joined", { outsideMessage: true }, /someone else's message/],
+    ["a run that was never offered Health", { reader: null }, /not available in this run/],
+    ["an owner whose phones stopped sharing Health", { phones: [] }, /No paired iPhone/],
+  ])("refuses %s", async (_case, change, error) => {
+    const { ctx, request } = healthCall(change);
+    await expect(prepareToolRequest(ctx as never, request)).resolves.toEqual({
+      error: expect.stringMatching(error),
+    });
+  });
+});
+
 describe("a schedule_update that needs an approval preview", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date("2026-10-20T00:00:00.000Z") });

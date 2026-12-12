@@ -52,6 +52,8 @@ import {
 import { pagePaymentPrecheck, paysWithWallet } from "../../billing/spending-gate.js";
 import { resumeDeviceInvocation } from "../../devices/execution/device-invocations.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
+import { healthTextLeaves } from "../../health/health-run.js";
+import { READ_HEALTH_TOOL } from "../../health/read-health.tool-definition.js";
 import { reportBotMessageWait } from "../../messaging/bot-messages.js";
 import { findConnectedModelCredential } from "../../models/model-selection.js";
 import { paidRequestEffect } from "../../payments/paid-request.js";
@@ -189,8 +191,11 @@ export async function gateToolCall(
   const approvalToolNames = batch?.actions.length
     ? batch.actions
     : [approvalName, ...(attachesScreenshot ? ["computer_observe"] : [])];
+  const healthTextLeavesChat = healthTextLeaves(ctx.source, name);
   const explicitApproval =
-    toolRequiresExplicitApproval(name) || connectorTool?.explicitApproval === true;
+    toolRequiresExplicitApproval(name) ||
+    connectorTool?.explicitApproval === true ||
+    healthTextLeavesChat;
   // Search and load return a list or a schema. They never read or change user data.
   const catalogControlRead =
     !connectorCall.route?.connectionId &&
@@ -453,6 +458,7 @@ export async function gateToolCall(
         steerable:
           mode === "never" &&
           (outsideScreenshot ||
+            healthTextLeavesChat ||
             ((name === "respond_agent_connection" || name === "place_call") &&
               (!ctx.source.ownerStartedRun || (await isRunTainted(ctx))))),
         consequential: requiresApprovalByDefault,
@@ -883,7 +889,7 @@ async function settleToolUncertainty(
     )
       return recovered;
   }
-  if (call.name === PHONE_APP_USAGE_TOOL) {
+  if (call.name === PHONE_APP_USAGE_TOOL || call.name === READ_HEALTH_TOOL) {
     // The phone's answer or the expiry settles the effect; a restarted run waits for it.
     const recovered = await resumeDeviceInvocation(ctx.deps, effectId, ctx.context.signal);
     if (recovered !== undefined) return recovered;

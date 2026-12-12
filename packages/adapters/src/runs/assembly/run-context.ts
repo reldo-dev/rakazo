@@ -49,6 +49,7 @@ import {
 import { appendOutsideText } from "../../approvals/review-target-sources.js";
 import type { ComputerExecutionLease } from "../../computers/computer-lifecycle.js";
 import type { UnchangedVisualStreak } from "../../computers/screens/computer-tools.js";
+import type { HealthReader } from "../../health/health-access.js";
 import type { selectRunConnections } from "../../integrations/connection-context.js";
 import type { RunMediaSources } from "../../media/media-sources.js";
 import type { loadBotMessageContext } from "../../messaging/bot-messages.js";
@@ -330,6 +331,13 @@ export interface RunSource {
   userComputerOwner: string | undefined;
   /** A routine run its owner let use their computer: it may call only the tools it was offered. */
   ownerComputerRoutine: boolean;
+  /** Whose Apple Health data this run was offered, and whether it may ask their phone first. */
+  healthReader: HealthReader | undefined;
+  /**
+   * The run may read Health or its chat holds Health answers: its models stay on the owner's own
+   * network, and what it hands to anything else first goes past the owner.
+   */
+  healthPrivate: boolean;
 }
 
 export interface RunTools {

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { APP_USAGE_TODAY } from "@rakazo/contracts";
+import type { DeviceActionId } from "@rakazo/contracts";
+import { APP_USAGE_TODAY, HEALTH_SUMMARY } from "@rakazo/contracts";
 import {
   asSystem,
   createDb,
@@ -55,11 +56,15 @@ describe.skipIf(!url)("paired phone invocations", () => {
       jobs,
       events: createThreadEvents(db.prisma, new InMemoryRealtimeFanout()),
     };
-    const { userId, spaceId, botId, threadId } = await provisionMessagingIdentity(system, {
+    const { userId, spaceId, botId } = await provisionMessagingIdentity(system, {
       provider: "email",
       address: `phone-${randomUUID()}@example.test`,
     });
-    identity = { userId, spaceId, botId, threadId };
+    // The runs here are in the person's own private chat with the bot, where Health is read.
+    const chat = await system.thread.create({
+      data: { spaceId, memberBotId: botId, memberUserId: userId, userId },
+    });
+    identity = { userId, spaceId, botId, threadId: chat.id };
     sessionId = randomUUID();
     await system.session.create({
       data: {
@@ -76,17 +81,20 @@ describe.skipIf(!url)("paired phone invocations", () => {
     if (db) await db.pool.end();
   });
 
-  async function phone(granted = true): Promise<PairedPhone & { token: string }> {
+  async function phone(
+    granted = true,
+    action: DeviceActionId = APP_USAGE_TODAY,
+  ): Promise<PairedPhone & { token: string }> {
     const token = randomUUID();
     const device = await system.userDevice.create({
       data: {
         userId: identity.userId,
         name: "Test phone",
-        platform: "android",
+        platform: action === HEALTH_SUMMARY ? "ios" : "android",
         kind: "mobile",
         tokenHash: hashUserDeviceToken(token),
         sessionId,
-        ...(granted ? { grants: { create: { action: APP_USAGE_TODAY } } } : {}),
+        ...(granted ? { grants: { create: { action } } } : {}),
       },
     });
     return { id: device.id, userId: device.userId, platform: device.platform, sessionId, token };
@@ -120,18 +128,19 @@ describe.skipIf(!url)("paired phone invocations", () => {
     return { run, effectId: effect.id };
   }
 
-  function invoke(deviceId: string, parent = new AbortController().signal) {
+  function invoke(
+    deviceId: string,
+    parent = new AbortController().signal,
+    request: { action: DeviceActionId; input: unknown } = {
+      action: APP_USAGE_TODAY,
+      input: { app: "Chat" },
+    },
+    options?: { waitMs: number },
+  ) {
     return runWithEffect().then(({ run, effectId }) => ({
       effectId,
       answer: runAsTenant(identity, () =>
-        invokeDevice(
-          deps,
-          run,
-          lease,
-          effectId,
-          { deviceId, action: APP_USAGE_TODAY, input: { app: "Chat" } },
-          parent,
-        ),
+        invokeDevice(deps, run, lease, effectId, { deviceId, ...request }, parent, options),
       ),
     }));
   }
@@ -288,5 +297,54 @@ describe.skipIf(!url)("paired phone invocations", () => {
     });
     expect(await submitDeviceResult(deps, mine, claimedRow.id, USAGE)).toBe(false);
     expect(await claimDeviceWork(db.prisma, mine)).toEqual([]);
+  });
+
+  it("stores a fresh Health read and answers from storage, with or without the phone", async () => {
+    const iphone = await phone(true, HEALTH_SUMMARY);
+    await system.healthBotAccess.create({
+      data: { userId: identity.userId, botId: identity.botId },
+    });
+    const read = { action: HEALTH_SUMMARY, input: { metrics: ["steps"], days: 3 } } as const;
+    const today = new Date().toISOString().slice(0, 10);
+
+    const fresh = await invoke(iphone.id, undefined, read);
+    const recorded = await invocation(fresh.effectId);
+    await claimDeviceWork(db.prisma, iphone);
+    const snapshot = {
+      status: "ok",
+      from: today,
+      through: today,
+      readAt: new Date().toISOString(),
+      timeZone: "UTC",
+      metrics: { steps: { days: [{ date: today, total: 4321 }], sources: [] } },
+    };
+    expect(await submitDeviceResult(deps, iphone, recorded.id, snapshot)).toBe(true);
+    expect(await fresh.answer).toMatchObject({ steps: { total: "4321 steps" } });
+    expect(await fresh.answer).not.toHaveProperty("phone");
+    // The delivery row keeps the outcome, never the values.
+    expect(
+      (await system.deviceInvocation.findUniqueOrThrow({ where: { id: recorded.id } })).result,
+    ).toEqual({ status: "ok" });
+    expect(
+      (await system.thread.findUniqueOrThrow({ where: { id: identity.threadId } })).healthReadAt,
+    ).not.toBeNull();
+
+    // A phone that stays silent costs the run only freshness.
+    const silent = await invoke(iphone.id, undefined, read, { waitMs: 1 });
+    expect(await silent.answer).toMatchObject({
+      phone: expect.stringContaining("did not answer"),
+      steps: { total: "4321 steps" },
+    });
+    expect(await effect(silent.effectId)).toMatchObject({
+      status: "completed",
+      result: { steps: { total: "4321 steps" } },
+    });
+
+    // Taking the bot off the list stops the next read, whatever is stored.
+    await system.healthBotAccess.deleteMany({ where: { userId: identity.userId } });
+    const refused = await invoke(iphone.id, undefined, read, { waitMs: 1 });
+    expect(await refused.answer).toMatchObject({
+      error: expect.stringContaining("has not let this bot"),
+    });
   });
 });

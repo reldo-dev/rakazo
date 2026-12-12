@@ -1,10 +1,12 @@
 import type { JobPublisher } from "@rakazo/adapter-kit";
 import { deviceInvocationExpiryJob, deviceInvocationExpiryJobKey } from "@rakazo/adapter-kit";
-import type { DeviceActionId, DeviceWork } from "@rakazo/contracts";
+import type { DeviceActionId, DeviceActionResult, DeviceWork } from "@rakazo/contracts";
 import {
+  APP_USAGE_TODAY,
   DEVICE_INVOCATION_WINDOW_MS,
   DeviceActionId as DeviceActionIds,
   DeviceActions,
+  HEALTH_SUMMARY,
   PAIRED_DEVICE_KIND,
 } from "@rakazo/contracts";
 import { deadlineSignal } from "@rakazo/core";
@@ -18,9 +20,10 @@ import {
   runAsSystem,
 } from "@rakazo/db";
 import { completeExternalEffect } from "../../approvals/approval-effect.js";
+import { healthReadOutcome } from "../../health/health-answer.js";
 import type { PairedPhone } from "../registry/paired-phones.js";
 import {
-  deviceToolResult,
+  appUsageToolResult,
   NO_ANSWER,
   NOT_STARTED,
   PHONE_UNAVAILABLE,
@@ -44,6 +47,36 @@ type Deps = {
 
 type Waiting = { id: string; effectId: string; deadline: Date };
 
+type Asked = { action: string; input: unknown; userId: string; runId: string };
+type Ended<A extends DeviceActionId> =
+  | { answer: DeviceActionResult<A> }
+  | { missed: typeof PHONE_UNAVAILABLE | typeof NOT_STARTED | typeof NO_ANSWER };
+
+/**
+ * What the run sees for an invocation that ended, and what its effect keeps. A Health read
+ * stores a fresh answer and always reports from storage, so a missed phone costs only freshness.
+ */
+async function runResult<A extends DeviceActionId>(
+  tx: Prisma.TransactionClient,
+  asked: Asked & { action: A },
+  ended: Ended<A>,
+): Promise<unknown> {
+  switch (asked.action) {
+    case HEALTH_SUMMARY:
+      return healthReadOutcome(
+        tx,
+        asked,
+        "answer" in ended ? (ended.answer as DeviceActionResult<typeof HEALTH_SUMMARY>) : null,
+      );
+    case APP_USAGE_TODAY:
+      return "answer" in ended
+        ? appUsageToolResult(ended.answer as DeviceActionResult<typeof APP_USAGE_TODAY>)
+        : ended.missed;
+    default:
+      return asked.action satisfies never;
+  }
+}
+
 async function settledResult(prisma: PrismaClient, effectId: string): Promise<unknown> {
   const effect = await prisma.externalEffect.findUnique({
     where: { id: effectId },
@@ -65,6 +98,8 @@ export async function invokeDevice<A extends DeviceActionId>(
   effectId: string,
   request: { deviceId: string; action: A; input: unknown },
   parent: AbortSignal,
+  /** How long the phone has to answer, for a caller that has something to fall back on. */
+  { waitMs = DEVICE_INVOCATION_WINDOW_MS }: { waitMs?: number } = {},
 ): Promise<unknown> {
   const { publishSpaceChange, followSpaceChanges } = deps.events;
   const input = DeviceActions[request.action].input.safeParse(request.input);
@@ -98,7 +133,7 @@ export async function invokeDevice<A extends DeviceActionId>(
               action: request.action,
               actionVersion: DeviceActions[request.action].version,
               input: input.data as Prisma.InputJsonValue,
-              deadline: new Date(Date.now() + DEVICE_INVOCATION_WINDOW_MS),
+              deadline: new Date(Date.now() + waitMs),
               phase: "queued",
             },
             select: { id: true, effectId: true, deadline: true },
@@ -114,7 +149,18 @@ export async function invokeDevice<A extends DeviceActionId>(
         })
       : null;
   if (!invocation) {
-    await completeExternalEffect(deps.prisma, effectId, "executing", PHONE_UNAVAILABLE);
+    await deps.prisma.$transaction(async (tx) =>
+      completeExternalEffect(
+        tx,
+        effectId,
+        "executing",
+        await runResult(
+          tx,
+          { action: request.action, input: request.input, userId: run.userId, runId: run.id },
+          { missed: PHONE_UNAVAILABLE },
+        ),
+      ),
+    );
     return (await settledResult(deps.prisma, effectId)) ?? PHONE_UNAVAILABLE;
   }
   await publishSpaceChange!(deviceWorkScope(run.userId), "deviceWork");
@@ -171,13 +217,18 @@ export async function expireDeviceInvocation(
   options: { cancelBackup: boolean },
 ): Promise<unknown> {
   const settled = await deps.prisma.$transaction(async (tx) => {
-    const [row] = await tx.$queryRaw<{ effectId: string; phase: string }[]>`
-      SELECT "effectId", phase FROM device_invocations WHERE id = ${invocationId} FOR UPDATE`;
+    const [row] = await tx.$queryRaw<({ effectId: string; phase: string } & Asked)[]>`
+      SELECT "effectId", phase, action, input, "userId", "runId"
+      FROM device_invocations WHERE id = ${invocationId} FOR UPDATE`;
     if (!row) return { result: PHONE_UNAVAILABLE, changed: false };
     if (row.phase !== "queued" && row.phase !== "claimed")
       return { result: undefined, effectId: row.effectId, changed: false };
     const claimed = row.phase === "claimed";
-    const result = claimed ? NO_ANSWER : NOT_STARTED;
+    const action = DeviceActionIds.safeParse(row.action);
+    const missed = claimed ? NO_ANSWER : NOT_STARTED;
+    const result = action.success
+      ? await runResult(tx, { ...row, action: action.data }, { missed })
+      : missed;
     await tx.deviceInvocation.update({
       where: { id: invocationId },
       data: { phase: claimed ? "uncertain" : "expired" },
@@ -247,7 +298,7 @@ export async function claimDeviceWork(
         const action = DeviceActionIds.safeParse(row.action);
         if (!action.success || DeviceActions[action.data].version !== row.actionVersion) return [];
         try {
-          const input = readJsonColumn(
+          const input = readJsonColumn<unknown>(
             DeviceActions[action.data].input,
             row.input,
             { table: "device_invocations", column: "input", id: row.id },
@@ -291,9 +342,10 @@ export async function submitDeviceResult(
   const accepted = await runAsSystem("accept a paired phone's result", () =>
     deps.prisma.$transaction(async (tx) => {
       const [row] = await tx.$queryRaw<
-        { effectId: string; action: string; actionVersion: number; phase: string; deadline: Date }[]
+        ({ effectId: string; actionVersion: number; phase: string; deadline: Date } & Asked)[]
       >`
-        SELECT i."effectId", i.action, i."actionVersion", i.phase, i.deadline
+        SELECT i."effectId", i.action, i."actionVersion", i.phase, i.deadline, i.input,
+          i."userId", i."runId"
         FROM device_invocations i
         JOIN device_grants g ON g."deviceId" = i."deviceId" AND g.action = i.action
         JOIN user_devices d ON d.id = i."deviceId"
@@ -310,7 +362,7 @@ export async function submitDeviceResult(
           tx,
           row.effectId,
           "executing",
-          deviceToolResult(action.data, result.data),
+          await runResult(tx, { ...row, action: action.data }, { answer: result.data }),
         ))
       )
         return false;
@@ -318,7 +370,10 @@ export async function submitDeviceResult(
         where: { id: invocationId },
         data: {
           phase: result.data.status === "ok" ? "succeeded" : "failed",
-          result: result.data as Prisma.InputJsonValue,
+          // Health values are kept only in the user's Health tables, where deleting them finds them.
+          result: (action.data === HEALTH_SUMMARY
+            ? { status: result.data.status }
+            : result.data) as Prisma.InputJsonValue,
         },
       });
       await deps.jobs.cancelIn(tx, deviceInvocationExpiryJobKey(invocationId));

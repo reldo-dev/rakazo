@@ -10,6 +10,7 @@ import { deferred } from "@rakazo/core/test-async";
 import type { PrismaClient } from "@rakazo/db";
 import { createLogger, createTestSink, installLogger, wrapJobPayload } from "@rakazo/logging";
 import { describe, expect, it, vi } from "vitest";
+import { modelBilling } from "../../models/model-secret.js";
 import {
   COMPACTION_BATCH_SIZE,
   compactHistory,
@@ -280,6 +281,8 @@ function compactionHarness(
     botId?: string | null;
     memberBotId?: string | null;
     memberUserId?: string | null;
+    /** A bot read the owner's Health data in this chat. */
+    healthReadAt?: Date;
     withMemoryProvider?: boolean;
     memoryConfig?: {
       defaultMemoryScope: string;
@@ -307,6 +310,7 @@ function compactionHarness(
     historyCompactionGeneration: options.historyCompactionGeneration ?? 0,
     historyCompactionRetryAfterSeq:
       options.historyCompactionRetryAfterSeq ?? (null as number | null),
+    healthReadAt: options.healthReadAt ?? null,
   };
   const memoryConfig =
     options.memoryConfig === undefined
@@ -549,6 +553,28 @@ describe("recordHistoryCompactAttemptsExhausted", () => {
 });
 
 describe("compactHistory", () => {
+  it("summarizes a chat that holds Health answers only on a private model, and keeps the summary out of external memory", async () => {
+    const healthReadAt = new Date("2026-03-10T08:00:00Z");
+    const hosted = compactionHarness({ deploymentModelKey: "openrouter-key", healthReadAt });
+    await compactHistory(hosted.deps, "thread-1");
+    expect(hosted.runtime.run).not.toHaveBeenCalled();
+    expect(hosted.thread.historyCompactedUpToSeq).toBeNull();
+
+    const local = compactionHarness({
+      healthReadAt,
+      resolveModel: async () => ({
+        provider: "openai-compatible",
+        id: "local-model",
+        baseUrl: "http://192.168.1.20:8000/v1",
+        billing: modelBilling({}),
+      }),
+    });
+    await compactHistory(local.deps, "thread-1");
+    expect(local.runtime.run).toHaveBeenCalledOnce();
+    expect(local.thread.historyCompactionSummary).toBe("Summary of 50 messages.");
+    expect(local.saveMemory).not.toHaveBeenCalled();
+  });
+
   it("summarizes the next batch, saves it through the provider, and advances the cursor", async () => {
     const harness = compactionHarness({ deploymentModelKey: "openrouter-key" });
 

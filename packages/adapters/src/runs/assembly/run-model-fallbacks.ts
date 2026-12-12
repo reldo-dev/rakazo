@@ -1,5 +1,6 @@
 import { modelRoleConnectionId } from "@rakazo/contracts";
 import { personalOrOrganizationItemIn } from "@rakazo/db";
+import { modelKeepsHealthPrivate } from "../../health/health-access.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import type { RunHold } from "../lifecycle/run-attempt.js";
 import type { RunCapabilities, StartedTurnModel } from "./run-assembly-capabilities.js";
@@ -31,7 +32,7 @@ export async function loadModelFallbacks(
   const { deps, run } = hold;
   const { bot } = parts.records;
   const { backups, runModelId, runModelProvider } = parts.model;
-  const { mainRunModel } = parts.capabilities;
+  const { mainRunModel, healthPrivate } = parts.capabilities;
   const verbatimMcpServers = await verbatimMcpServersForRun(deps.prisma, {
     botId: bot.id,
     spaceId: run.spaceId,
@@ -44,7 +45,10 @@ export async function loadModelFallbacks(
       (candidate.provider !== runModelProvider ||
         candidate.modelId !== runModelId ||
         (modelRoleConnectionId(candidate) !== undefined &&
-          modelRoleConnectionId(candidate) !== mainRunModel.connectionId)),
+          modelRoleConnectionId(candidate) !== mainRunModel.connectionId)) &&
+      // A run that may read Health, or whose chat holds Health answers, never fails over to a
+      // model off the user's own network.
+      (!healthPrivate || modelKeepsHealthPrivate({ provider: candidate.provider })),
   );
   const fallbackKey = (provider: string, modelId: string, credentialId?: string | null) =>
     JSON.stringify([provider, modelId, credentialId ?? null]);

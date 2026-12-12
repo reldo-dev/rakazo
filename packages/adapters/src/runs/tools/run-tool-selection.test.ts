@@ -204,6 +204,24 @@ describe("selectBuiltinToolsForRun", () => {
     expect(offered(false)).toBe(false);
   });
 
+  it("offers no outside-memory tool to a run that may read Health", () => {
+    const offered = (readHealth: boolean) =>
+      selectBuiltinToolsForRun({
+        graphicalToolsAllowed: true,
+        groupId: null,
+        trigger: "user",
+        semanticMemoryEnabled: true,
+        semanticMemoryForgets: true,
+        semanticMemoryReflects: true,
+        messagingChannelRun: false,
+        readHealth,
+      }).map((tool) => tool.name);
+    const memoryTools = ["recall_memory", "reflect_memory", "save_memory", "forget_memory"];
+
+    expect(offered(false)).toEqual(expect.arrayContaining(memoryTools));
+    for (const name of memoryTools) expect(offered(true)).not.toContain(name);
+  });
+
   it("hides bot computer tools when no computer is configured while keeping user computer and non-computer tools", () => {
     const offered = selectBuiltinToolsForRun({
       computerAvailable: false,

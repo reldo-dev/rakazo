@@ -1,3 +1,4 @@
+import type { DeviceActionId } from "@rakazo/contracts";
 import { APP_USAGE_TODAY } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import type { RunContext } from "../../runs/assembly/run-context.js";
@@ -14,9 +15,10 @@ import { choosePhoneError, NO_GRANTED_PHONE } from "./phone-app-usage.prompt.js"
 export async function resolvePhoneTarget(
   prisma: PrismaClient,
   userId: string,
+  action: DeviceActionId,
   requested: string | undefined,
 ): Promise<{ deviceId: string } | { error: string }> {
-  const phones = await grantedPhones(prisma, userId, APP_USAGE_TODAY);
+  const phones = await grantedPhones(prisma, userId, action);
   if (!phones.length) return { error: NO_GRANTED_PHONE };
   const wanted = requested?.trim().toLowerCase();
   const matches = wanted

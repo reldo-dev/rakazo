@@ -131,6 +131,8 @@ export async function createRunContext(
     cloudAgent,
     disabledBuiltinTools,
     graphicalToolsAllowed,
+    healthPrivate,
+    healthRun,
     ownerStartedRun,
     pageBrowserAllowed,
     replyMode,
@@ -232,6 +234,8 @@ export async function createRunContext(
       peerMessage,
       userComputerOwner: userComputerOwnerId,
       ownerComputerRoutine: parts.records.ownerComputerRoutine,
+      healthReader: healthRun,
+      healthPrivate,
     },
     computer: {
       stored: storedComputer,
