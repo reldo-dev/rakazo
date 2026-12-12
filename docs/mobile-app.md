@@ -38,6 +38,8 @@ servers from the inbox title menu or Settings. See
 - Export a bot or group chat as a Markdown file from the bot's profile or group settings.
 - On Android, turn on **Let bots read app usage** under **This phone** in Settings to ask a bot how
   much time you spent in an app today.
+- On iPhone, turn on **Let bots read Apple Health** under **This phone** in Settings, then choose
+  what to share in Apple's Health sheet. See [Apple Health](#apple-health).
 
 The first time you send something, the app asks permission to share it with the AI services your
 server uses. Review or withdraw it later in **AI data sharing** in Settings.
@@ -45,6 +47,55 @@ server uses. Review or withdraw it later in **AI data sharing** in Settings.
 On an iPad, an unfolded iPhone Duo or an Android tablet, the chat list stays beside the open chat.
 
 Turn off **Haptics** in Settings if you don't want touch feedback.
+
+## Apple Health
+
+The iPhone uploads what you share to your own server: sleep, workouts, steps, distance, energy,
+heart rate, heart rate variability, breathing rate, blood oxygen, cardio fitness, weight and body
+composition, for up to 92 days per upload. A bot answers from that copy, so it can answer while the
+phone is locked or closed, and a scheduled routine can include it in a morning briefing. When you
+ask in chat with Rakazo open on the phone, the bot first asks the phone for a fresh read and waits
+about ten seconds for it.
+
+A bot reads Health only when all of this holds:
+
+- The chat is your own private chat with the bot. A bot has private chats when **Conversations**
+  in its settings is **Private per member**. A bot's shared chat never reads Health, even while
+  you are the only person in the Space, because whoever joins later reads all of it. Nobody else
+  ever reads a private chat, so inviting people to a Space changes nothing about Health.
+- You allowed that bot. No bot may read Health until you do. The switches list your bots that
+  have private chats: under **This phone** on the iPhone, and under **Bots that can read Apple
+  Health** in **Settings → Computers** on web, with what has synced per metric.
+- The bot is yours, and the run is your own message in the app or a scheduled routine you made
+  in that private chat. Webhooks, watches, chat apps, other bots and other members never read it.
+- The bot runs on a model your server reaches on your own network: Rakazo's local models, or an
+  OpenAI-compatible endpoint on a private address or a host listed in
+  `RAKAZO_OPENAI_COMPAT_PRIVATE_HOSTS`.
+
+A chat that received Health answers stays on such models. A turn there on a hosted model fails
+with a message that says so, hosted backup models are skipped, and the chat is left out of semantic
+memory. Clearing the chat lifts this.
+
+Nothing else on the server carries the answers off your network either:
+
+- Searching or reading history across chats skips a chat that holds Health answers, unless the
+  search runs in a chat that holds them too, on a model on your own network.
+- An action a bot takes in a run that may read Health is checked by your approval model only if
+  that model is one of Rakazo's local models. Otherwise you are asked.
+- Such a run does not query or save to the memory service.
+- A message from such a run to another bot, a group, another person's agent or a cloud agent
+  waits for your approval each time, and is refused in a Space set to never ask.
+- So does a note such a run saves to memory or suggests for the bot's memory, since other chats
+  read memory. The approval shows the text.
+
+Turning the switch off on the phone stops uploads and reads at once. **Delete** under **Apple
+Health data on this server** removes the synced copy, on the web or on any of your phones, along
+with the answers the server kept for each read. Each phone that still shares Health learns of it
+on its next sync and uploads its history again. Chats keep what bots already said, so clear a
+chat to remove that too. Health values are stored as plain numbers that only your account can
+read, so protect the database's disk and backups as you do for the rest of your data. They are
+not part of an account export or a Space transfer: the phone uploads them again after it pairs
+with the new server.
 
 ## What stays on web and desktop
 

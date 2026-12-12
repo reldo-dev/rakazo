@@ -35,6 +35,10 @@ items over the past 30 days and avoid repeating them.
 Every hour, every day, weekdays, every week, every month, or a custom interval. **Advanced...**
 accepts a cron expression. Times use your timezone, set in **Settings → General**.
 
+A scheduled routine you make in your private chat with a bot can read your synced Apple Health
+data, for a morning briefing for example, under the same conditions as that chat: see
+[Apple Health](mobile-app.md#apple-health).
+
 ### When something changes
 
 The bot checks something at a set interval (**Check every**, from 5 minutes to a day) and runs only
