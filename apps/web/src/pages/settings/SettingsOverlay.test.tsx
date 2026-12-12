@@ -135,6 +135,9 @@ vi.mock("../../components/computers/ComputerDeviceSettings", () => ({
     queryFn: async () => ({ devices: [], phones: pairedPhones.current }),
   }),
 }));
+vi.mock("../../components/settings/AppleHealthSettings", () => ({
+  AppleHealthSettings: () => null,
+}));
 vi.mock("../../components/computers/ComputersUnavailableHint", () => ({
   computersAreUnavailable: () => false,
 }));

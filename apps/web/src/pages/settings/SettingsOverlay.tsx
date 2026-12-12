@@ -28,6 +28,7 @@ import {
   useDesktopPhoneAccess,
 } from "../../components/computers/PhonePairingSettings";
 import { DesktopUpdateSection } from "../../components/DesktopUpdates";
+import { AppleHealthSettings } from "../../components/settings/AppleHealthSettings";
 import { ApprovalRulesSettings } from "../../components/settings/ApprovalRulesSettings";
 import { SETTINGS_CONTENT_WIDTH } from "../../components/settings/SettingsRows";
 import { VaultSettings } from "../../components/vault/VaultSettings";
@@ -494,6 +495,7 @@ export function SettingsOverlay({
                         />
                       </ComputerSettingsPanel>
                       <ComputerDeviceSettings />
+                      <AppleHealthSettings />
                       {phoneAccess ? <PhonePairingSettings /> : null}
                     </div>
                   ) : null}
