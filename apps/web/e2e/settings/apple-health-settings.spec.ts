@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
-  activeBotId,
   captureScreenshot,
   completeOnboarding,
   openUserSettings,
@@ -40,8 +39,6 @@ test("lets the owner choose which bots read Apple Health and delete what synced"
   });
   expect(synced.accepted).toBe(true);
 
-  // Only a bot that gives each member a private chat is offered.
-  await rpc(page, "bots/update", { botId: activeBotId(page), conversationMode: "private" });
   const settings = await openUserSettings(page, "computer");
   const bots = settings.getByTestId("apple-health-bots");
   const data = settings.getByTestId("apple-health-data");

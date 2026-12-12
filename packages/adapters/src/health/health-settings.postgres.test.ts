@@ -125,18 +125,32 @@ describe.skipIf(!url)("a user's Health settings", () => {
     }
   });
 
-  it("lets a user allow only bots they own, and lists those with private chats", async () => {
+  it("lets a user allow only bots they own, and lists those with a chat only they read", async () => {
     const allow = (who: Identity, botId: string, allowed = true) =>
       runAsTenant(who, () => setBotHealthAccess(db.prisma, who.userId, { botId, allowed }));
     const bots = async (who: Identity) =>
       (await runAsTenant(who, () => healthStatus(db.prisma, who.userId))).bots;
 
-    // A bot with one shared chat reads Health nowhere, so it is not offered.
-    expect(await bots(alice)).toEqual([]);
-    await system.bot.updateMany({
-      where: { id: { in: [alice.botId, bob.botId] } },
-      data: { conversationMode: "private" },
+    // A bot's shared chat counts while its owner is the one member of its Space.
+    expect(await bots(alice)).toEqual([
+      { botId: alice.botId, name: expect.any(String), allowed: false },
+    ]);
+    const { organizationId } = await system.space.findUniqueOrThrow({
+      where: { id: alice.spaceId },
+      select: { organizationId: true },
     });
+    // The database puts a new member of the organization in its default Space, which this is.
+    await system.member.create({
+      data: {
+        id: randomUUID(),
+        organizationId,
+        userId: bob.userId,
+        role: "member",
+        createdAt: new Date(),
+      },
+    });
+    expect(await bots(alice)).toEqual([]);
+    await system.bot.update({ where: { id: alice.botId }, data: { conversationMode: "private" } });
 
     await expect(allow(bob, alice.botId)).rejects.toBeInstanceOf(HealthBotNotOwnedError);
     expect(await system.healthBotAccess.count({ where: { botId: alice.botId } })).toBe(0);

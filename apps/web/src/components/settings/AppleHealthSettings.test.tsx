@@ -139,7 +139,7 @@ it("shows nothing to an account with no sharing iPhone and no stored data", asyn
 it("says what a bot needs when none can read Health yet", async () => {
   await render({ ...synced, bots: [] });
   await act(async () =>
-    vi.waitFor(() => expect(container.textContent).toContain("Private per member")),
+    vi.waitFor(() => expect(container.textContent).toContain("only you can read it")),
   );
   expect(switches()).toHaveLength(0);
 });

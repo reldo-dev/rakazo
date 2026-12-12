@@ -42,7 +42,8 @@ export async function syncHealthSnapshot(
 
 /**
  * What the server holds of the user's Health data, and which of their own bots may read it. Only
- * bots that give each member a private chat are listed: Health is read nowhere else.
+ * bots with a chat only the user reads are listed: those that give each member a private chat,
+ * and those in a Space the user is alone in, whose shared chat reads Health (healthChatIsPrivate).
  */
 export async function healthStatus(prisma: PrismaClient, userId: string): Promise<HealthStatus> {
   const [phones, states, generation, allowed, bots] = await Promise.all([
@@ -56,8 +57,8 @@ export async function healthStatus(prisma: PrismaClient, userId: string): Promis
         where: {
           userId,
           archivedAt: null,
-          conversationMode: "private",
           space: { deletingAt: null, memberships: { some: { userId } } },
+          OR: [{ conversationMode: "private" }, { space: { memberships: { every: { userId } } } }],
         },
         orderBy: [{ name: "asc" }, { id: "asc" }],
         select: { id: true, name: true },

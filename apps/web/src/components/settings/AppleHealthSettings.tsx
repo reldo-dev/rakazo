@@ -64,11 +64,11 @@ export function AppleHealthSettings() {
     day: "numeric",
     timeZone: "UTC",
   });
-  // Only bots with private chats are listed, so this is also what an empty list says.
+  // Only bots that meet this are listed, so it is also what an empty list says.
   const requirement = (
     <Trans>
-      A bot reads Health only when its conversations are Private per member and its model is on your
-      own network.
+      A bot reads Health in your private chats with it, or in its shared chat while only you can
+      read it. Its model must be on your own network.
     </Trans>
   );
   return (
