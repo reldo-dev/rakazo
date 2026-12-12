@@ -155,7 +155,9 @@ struct HealthSnapshotReader {
   }
 
   private func statistics(_ metric: QuantityMetric, start: Date, end: Date) async throws -> [String: Any] {
-    let window = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+    // Every sample overlapping the window: Health counts the part of one that started the
+    // evening before on the first day, as the Health app does.
+    let window = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
     let predicate = HKSamplePredicate.quantitySample(type: metric.type, predicate: window)
     // Health merges overlapping sources into each day's values, as the Health app shows them.
     let collection = try await HKStatisticsCollectionQueryDescriptor(
@@ -167,8 +169,8 @@ struct HealthSnapshotReader {
       intervalComponents: DateComponents(day: 1)
     ).result(for: store)
     let value = { (quantity: HKQuantity) in quantity.doubleValue(for: metric.unit) * metric.scale }
-    // Health splits a sample across the days it spans, so one that starts on the last day can
-    // add a day after the window.
+    // Health splits a sample across the days it spans, so one crossing the window's first or
+    // last midnight adds a day outside it.
     let inWindow = collection.statistics().filter { $0.startDate >= start && $0.startDate < end }
     let days = inWindow.compactMap { day -> [String: Any]? in
       let date = localDate(day.startDate)
@@ -203,8 +205,9 @@ struct HealthSnapshotReader {
         "start": instants.string(from: sample.startDate),
         "end": instants.string(from: sample.endDate),
         "value": value,
-        "source": String(source.name.prefix(maxNameLength)),
-        "sourceId": String(source.bundleIdentifier.prefix(255)),
+        "source": clipped(source.name, maxNameLength),
+        "sourceId": clipped(
+          [source.bundleIdentifier, source.name].first { !$0.isEmpty } ?? "unknown", 255),
       ]
     }
     return try await withMeta(
@@ -228,7 +231,7 @@ struct HealthSnapshotReader {
         "end": instants.string(from: workout.endDate),
         "activity": workoutActivityNames[workout.workoutActivityType.rawValue] ?? "other",
         "durationMinutes": min(maxMinutes, workout.duration / 60),
-        "source": String(workout.sourceRevision.source.name.prefix(maxNameLength)),
+        "source": clipped(workout.sourceRevision.source.name, maxNameLength),
       ]
       if let energy = workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity() {
         row["energyKcal"] = max(0, energy.doubleValue(for: .kilocalorie()))
@@ -253,7 +256,7 @@ struct HealthSnapshotReader {
     -> [String: Any]
   {
     var result = series
-    result["sources"] = Array(Set(names.map { String($0.prefix(maxNameLength)) }).sorted().prefix(maxSources))
+    result["sources"] = Array(Set(names.map { clipped($0, maxNameLength) }).sorted().prefix(maxSources))
     let newest = try await HKSampleQueryDescriptor(
       predicates: [.sample(type: type)],
       sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)],
@@ -262,6 +265,13 @@ struct HealthSnapshotReader {
     if let latest = newest.first?.endDate { result["latestSampleAt"] = instants.string(from: latest) }
     return result
   }
+}
+
+/// Cuts `text` to `limit` UTF-16 units, the length the contract counts, on a character boundary.
+private func clipped(_ text: String, _ limit: Int) -> String {
+  var result = text.prefix(limit)
+  while result.utf16.count > limit { result = result.dropLast() }
+  return String(result)
 }
 
 private func sleepValue(_ raw: Int) -> String? {
