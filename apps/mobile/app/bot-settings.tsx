@@ -162,7 +162,11 @@ function BotSettings() {
     botId,
     "conversationMode",
     bot?.conversationMode ?? "shared",
-    { onFailed: saveFailed },
+    // The picker sits far above the screen's error line, and the switch was confirmed in an alert.
+    {
+      onFailed: (failure) =>
+        Alert.alert(t`Conversations`, errorText(failure, t`Could not save bot`)),
+    },
   );
   // Save leaves the screen, so it waits for the settings that save at once.
   const settingsSaving =
