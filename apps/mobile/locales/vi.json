@@ -6,6 +6,8 @@
     "NSLocalNetworkUsageDescription": "Rakazo kết nối tới máy chủ Rakazo tự lưu trữ trong mạng nội bộ của bạn.",
     "NSMicrophoneUsageDescription": "Rakazo dùng micro khi bạn trò chuyện bằng giọng nói với trợ lý.",
     "NSSpeechRecognitionUsageDescription": "Rakazo chuyển lời nói của bạn thành chữ khi trò chuyện bằng giọng nói.",
-    "NSFaceIDUsageDescription": "Cho phép Rakazo dùng Face ID"
+    "NSFaceIDUsageDescription": "Cho phép Rakazo dùng Face ID",
+    "NSHealthShareUsageDescription": "Rakazo đọc dữ liệu Sức khỏe bạn chọn, như giấc ngủ, hoạt động, nhịp tim và cân nặng, và lưu một bản sao trên máy chủ Rakazo của bạn để các bot của bạn có thể trả lời câu hỏi về chúng.",
+    "NSHealthUpdateUsageDescription": "Rakazo không ghi dữ liệu vào Sức khỏe."
   }
 }

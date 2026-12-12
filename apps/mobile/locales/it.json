@@ -6,6 +6,8 @@
     "NSLocalNetworkUsageDescription": "Rakazo si connette a un server Rakazo self-hosted sulla tua rete locale.",
     "NSMicrophoneUsageDescription": "Rakazo usa il microfono per le chiamate vocali con i tuoi bot.",
     "NSSpeechRecognitionUsageDescription": "Rakazo trasforma ciò che dici in messaggi durante le chiamate vocali.",
-    "NSFaceIDUsageDescription": "Consenti a Rakazo di accedere ai dati biometrici di Face ID."
+    "NSFaceIDUsageDescription": "Consenti a Rakazo di accedere ai dati biometrici di Face ID.",
+    "NSHealthShareUsageDescription": "Rakazo legge i dati di Salute che scegli, come sonno, attività, frequenza cardiaca e peso, e ne conserva una copia sul tuo server Rakazo, così i tuoi bot possono rispondere alle domande che li riguardano.",
+    "NSHealthUpdateUsageDescription": "Rakazo non scrive in Salute."
   }
 }

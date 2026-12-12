@@ -6,6 +6,8 @@
     "NSLocalNetworkUsageDescription": "Rakazo, yerel ağınızdaki kendi barındırdığınız Rakazo sunucusuna bağlanır.",
     "NSMicrophoneUsageDescription": "Rakazo, botlarınızla sesli görüşmeler için mikrofonu kullanır.",
     "NSSpeechRecognitionUsageDescription": "Rakazo, sesli görüşmeler sırasında konuşmanızı mesajlara dönüştürür.",
-    "NSFaceIDUsageDescription": "Rakazo'nun Face ID kullanmasına izin verin."
+    "NSFaceIDUsageDescription": "Rakazo'nun Face ID kullanmasına izin verin.",
+    "NSHealthShareUsageDescription": "Rakazo, uyku, aktivite, kalp atış hızı ve kilo gibi seçtiğiniz Sağlık verilerini okur ve bir kopyasını Rakazo sunucunuzda saklar, böylece botlarınız bunlarla ilgili soruları yanıtlayabilir.",
+    "NSHealthUpdateUsageDescription": "Rakazo, Sağlık'a veri yazmaz."
   }
 }

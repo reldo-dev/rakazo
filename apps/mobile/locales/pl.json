@@ -6,6 +6,8 @@
     "NSLocalNetworkUsageDescription": "Rakazo łączy się z własnym serwerem Rakazo w Twojej sieci lokalnej.",
     "NSMicrophoneUsageDescription": "Rakazo korzysta z mikrofonu podczas rozmów głosowych z botami.",
     "NSSpeechRecognitionUsageDescription": "Rakazo zamienia Twoją mowę na wiadomości podczas rozmów głosowych.",
-    "NSFaceIDUsageDescription": "Zezwól Rakazo na korzystanie z Face ID."
+    "NSFaceIDUsageDescription": "Zezwól Rakazo na korzystanie z Face ID.",
+    "NSHealthShareUsageDescription": "Rakazo odczytuje wybrane przez Ciebie dane z aplikacji Zdrowie, takie jak sen, aktywność, tętno i waga, i przechowuje ich kopię na Twoim serwerze Rakazo, aby boty mogły odpowiadać na pytania na ich temat.",
+    "NSHealthUpdateUsageDescription": "Rakazo nie zapisuje niczego w aplikacji Zdrowie."
   }
 }

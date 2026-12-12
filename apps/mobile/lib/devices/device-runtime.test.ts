@@ -1,10 +1,11 @@
-import { APP_USAGE_TODAY } from "@rakazo/contracts";
+import { APP_USAGE_TODAY, HEALTH_SUMMARY } from "@rakazo/contracts";
 import { deferred } from "@rakazo/core/test-async";
 import { afterEach, expect, it, vi } from "vitest";
 import { pullDeviceWork } from "./device-runtime";
 
 const rpc = vi.fn();
 const readTodayUsage = vi.fn();
+const readHealth = vi.fn();
 
 vi.mock("../api/api", () => ({ rpc: (...args: unknown[]) => rpc(...args) }));
 const appState = vi.hoisted(() => ({ currentState: "active" }));
@@ -15,6 +16,10 @@ vi.mock("../api/roster-signals", () => ({ useSpaceChanges: vi.fn() }));
 vi.mock("./app-usage", () => ({
   appUsageSupported: true,
   readTodayUsage: (...args: unknown[]) => readTodayUsage(...args),
+}));
+vi.mock("../health/health", () => ({
+  healthSupported: true,
+  readHealth: (...args: unknown[]) => readHealth(...args),
 }));
 vi.mock("./paired-phone", () => ({
   loadPhoneCredential: async () => ({ deviceId: "phone-1", token: "device-token" }),
@@ -34,6 +39,7 @@ afterEach(() => {
   appState.currentState = "active";
   rpc.mockReset();
   readTodayUsage.mockReset();
+  readHealth.mockReset();
 });
 
 it("answers each claimed invocation, and refuses a version it does not know", async () => {
@@ -98,4 +104,25 @@ it("claims nothing while the app is in the background", async () => {
   appState.currentState = "background";
   await pullDeviceWork();
   expect(rpc).not.toHaveBeenCalled();
+});
+
+it("answers a Health read with what the phone read, and refuses input outside the contract", async () => {
+  readHealth.mockResolvedValue({ status: "locked" });
+  const health = (invocationId: string, input: unknown) => ({
+    ...work(invocationId),
+    action: HEALTH_SUMMARY,
+    input,
+  });
+  const batches = [
+    [health("inv-1", { metrics: ["sleep"], days: 7 }), health("inv-2", { days: 0 })],
+  ];
+  rpc.mockImplementation(async (proc: string) =>
+    proc === "devices/claim" ? { work: batches.shift() ?? [] } : { accepted: true },
+  );
+  await pullDeviceWork();
+  expect(readHealth).toHaveBeenCalledExactlyOnceWith({ metrics: ["sleep"], days: 7 });
+  expect(rpc.mock.calls.slice(1, -1).map(([, body]) => [body.invocationId, body.result])).toEqual([
+    ["inv-1", { status: "locked" }],
+    ["inv-2", { status: "unavailable" }],
+  ]);
 });

@@ -6,6 +6,8 @@
     "NSLocalNetworkUsageDescription": "يتصل Rakazo بخادم Rakazo مستضاف ذاتيًا على شبكتك المحلية.",
     "NSMicrophoneUsageDescription": "يستخدم Rakazo الميكروفون للمكالمات الصوتية مع بوتاتك.",
     "NSSpeechRecognitionUsageDescription": "يحوّل Rakazo كلامك إلى رسائل أثناء المكالمات الصوتية.",
-    "NSFaceIDUsageDescription": "اسمح لـ Rakazo باستخدام Face ID."
+    "NSFaceIDUsageDescription": "اسمح لـ Rakazo باستخدام Face ID.",
+    "NSHealthShareUsageDescription": "يقرأ Rakazo بيانات صحتي التي تختارها، مثل النوم والنشاط ومعدل نبض القلب والوزن، ويحتفظ بنسخة منها على خادم Rakazo الخاص بك لكي تتمكن روبوتاتك من الإجابة عن أسئلتك حولها.",
+    "NSHealthUpdateUsageDescription": "لا يكتب Rakazo أي بيانات في صحتي."
   }
 }

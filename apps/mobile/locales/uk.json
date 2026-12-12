@@ -6,6 +6,8 @@
     "NSLocalNetworkUsageDescription": "Rakazo з'єднується з вашим власним сервером Rakazo у локальній мережі.",
     "NSMicrophoneUsageDescription": "Rakazo використовує мікрофон, коли ви говорите з ботом голосом.",
     "NSSpeechRecognitionUsageDescription": "Rakazo перетворює вашу мову на текст, коли ви говорите з ботом голосом.",
-    "NSFaceIDUsageDescription": "Дозвольте Rakazo використовувати Face ID"
+    "NSFaceIDUsageDescription": "Дозвольте Rakazo використовувати Face ID",
+    "NSHealthShareUsageDescription": "Rakazo зчитує вибрані вами дані з програми «Здоровʼя», як-от сон, активність, пульс і вагу, та зберігає їхню копію на вашому сервері Rakazo, щоб ваші боти могли відповідати на запитання про них.",
+    "NSHealthUpdateUsageDescription": "Rakazo нічого не записує в програму «Здоровʼя»."
   }
 }

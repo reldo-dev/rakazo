@@ -6,6 +6,8 @@
     "NSLocalNetworkUsageDescription": "Rakazo terhubung ke server Rakazo yang di-host sendiri di jaringan lokal Anda.",
     "NSMicrophoneUsageDescription": "Rakazo menggunakan mikrofon untuk panggilan suara dengan bot Anda.",
     "NSSpeechRecognitionUsageDescription": "Rakazo mengubah ucapan Anda menjadi pesan selama panggilan suara.",
-    "NSFaceIDUsageDescription": "Izinkan Rakazo mengakses data biometrik Face ID Anda."
+    "NSFaceIDUsageDescription": "Izinkan Rakazo mengakses data biometrik Face ID Anda.",
+    "NSHealthShareUsageDescription": "Rakazo membaca data Kesehatan yang Anda pilih, seperti tidur, aktivitas, detak jantung, dan berat badan, lalu menyimpan salinannya di server Rakazo Anda agar bot Anda dapat menjawab pertanyaan tentangnya.",
+    "NSHealthUpdateUsageDescription": "Rakazo tidak menulis ke Kesehatan."
   }
 }

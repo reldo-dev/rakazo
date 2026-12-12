@@ -6,6 +6,8 @@
     "NSLocalNetworkUsageDescription": "Rakazo はローカルネットワーク上のセルフホストの Rakazo サーバーに接続します。",
     "NSMicrophoneUsageDescription": "Rakazo はボットとの音声通話にマイクを使用します。",
     "NSSpeechRecognitionUsageDescription": "Rakazo は音声通話中にあなたの話した内容をメッセージに変換します。",
-    "NSFaceIDUsageDescription": "Rakazo に Face ID の使用を許可します。"
+    "NSFaceIDUsageDescription": "Rakazo に Face ID の使用を許可します。",
+    "NSHealthShareUsageDescription": "Rakazo は、睡眠、アクティビティ、心拍数、体重など、あなたが選んだヘルスケアのデータを読み取り、そのコピーをあなたの Rakazo サーバーに保存して、ボットがそれについての質問に答えられるようにします。",
+    "NSHealthUpdateUsageDescription": "Rakazo はヘルスケアにデータを書き込みません。"
   }
 }

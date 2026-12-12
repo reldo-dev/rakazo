@@ -146,6 +146,8 @@
         "NSCameraUsageDescription": "Rakazo uses the camera so you can attach photos to a bot message.",
         "NSPhotoLibraryUsageDescription": "Rakazo uses your photo library so you can attach images to a bot message.",
         "NSLocalNetworkUsageDescription": "Rakazo connects to a self-hosted Rakazo server on your local network.",
+        "NSHealthShareUsageDescription": "Rakazo reads the Health data you choose, such as sleep, activity, heart rate and weight, and keeps a copy on your Rakazo server so your bots can answer questions about it.",
+        "NSHealthUpdateUsageDescription": "Rakazo does not write to Health.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
@@ -154,7 +156,9 @@
       },
       "entitlements": {
         "com.apple.developer.usernotifications.time-sensitive": true,
-        "com.apple.developer.usernotifications.communication": true
+        "com.apple.developer.usernotifications.communication": true,
+        "com.apple.developer.healthkit": true,
+        "com.apple.developer.healthkit.background-delivery": true
       }
     },
     "android": {

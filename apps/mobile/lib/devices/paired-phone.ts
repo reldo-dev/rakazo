@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
-import type { DevicePhone } from "@rakazo/contracts";
-import { APP_USAGE_TODAY, USER_DEVICE_PAIR_PATH } from "@rakazo/contracts";
+import type { DeviceActionId, DevicePhone } from "@rakazo/contracts";
+import { USER_DEVICE_PAIR_PATH } from "@rakazo/contracts";
 import { newClientId } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import * as SecureStore from "expo-secure-store";
@@ -16,6 +16,7 @@ import {
   writeStoredValue,
 } from "../api/api";
 import { registerSessionDiskCache } from "../api/session";
+import { healthAccessRequested } from "../health/health";
 import type { SaveSend } from "../query/query";
 import { hasUsageAccess } from "./app-usage";
 
@@ -31,7 +32,7 @@ const Stored = z.object({
 type Stored = z.infer<typeof Stored>;
 
 export type PhoneCredential = { deviceId: string; token: string };
-export type ThisPhone = DevicePhone & { usageAccess: boolean };
+export type ThisPhone = DevicePhone & { usageAccess: boolean; healthRequested: boolean };
 
 const NOT_PAIRED: DevicePhone = { paired: false, grants: [] };
 
@@ -142,7 +143,11 @@ async function pairThisPhone(retried = false): Promise<PhoneCredential> {
     {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: phoneName(), platform: "android", pairingKey }),
+      body: JSON.stringify({
+        name: phoneName(),
+        platform: Platform.OS === "ios" ? "ios" : "android",
+        pairingKey,
+      }),
     },
     {},
   );
@@ -165,20 +170,27 @@ async function pairThisPhone(retried = false): Promise<PhoneCredential> {
   return { deviceId: body.deviceId, token: body.token };
 }
 
-/** What the server holds for this phone, and whether Android still lets the app read usage. */
+/** What the server holds for this phone, and whether the phone still lets the app read. */
 export async function readThisPhone(): Promise<ThisPhone> {
   const paired = await loadPhoneCredential();
   const state = paired ? await rpc("devices/phone", { deviceToken: paired.token }) : NOT_PAIRED;
   if (paired && !state.paired) await forget(paired);
-  return { ...state, usageAccess: hasUsageAccess() };
+  return {
+    ...state,
+    usageAccess: hasUsageAccess(),
+    healthRequested: await healthAccessRequested(),
+  };
 }
 
 /** Turning the grant on pairs this phone first; a pairing the server no longer knows is replaced. */
-export async function setAppUsageGrant(granted: boolean, send: SaveSend): Promise<DevicePhone> {
+export async function setPhoneGrant(
+  action: DeviceActionId,
+  granted: boolean,
+  send: SaveSend,
+): Promise<DevicePhone> {
   const paired = granted ? await pairThisPhone() : await loadPhoneCredential();
   if (!paired) return NOT_PAIRED;
-  const grant = (deviceToken: string) =>
-    send("devices/grant", { deviceToken, action: APP_USAGE_TODAY, granted });
+  const grant = (deviceToken: string) => send("devices/grant", { deviceToken, action, granted });
   const state = await grant(paired.token);
   if (state.paired) return state;
   await forget(paired);

@@ -19,6 +19,7 @@ const settingsScreens = new Set([
   "change-password",
   "computers",
   "general",
+  "health",
   "integration-setup",
   "integrations",
   "labs",

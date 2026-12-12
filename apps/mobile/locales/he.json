@@ -6,6 +6,8 @@
     "NSLocalNetworkUsageDescription": "Rakazo מתחברת לשרת Rakazo באירוח עצמי ברשת המקומית שלכם.",
     "NSMicrophoneUsageDescription": "Rakazo משתמשת במיקרופון לשיחות קוליות עם הבוטים שלכם.",
     "NSSpeechRecognitionUsageDescription": "Rakazo הופכת את הדיבור שלכם להודעות במהלך שיחות קוליות.",
-    "NSFaceIDUsageDescription": "אפשרו ל-Rakazo להשתמש ב-Face ID."
+    "NSFaceIDUsageDescription": "אפשרו ל-Rakazo להשתמש ב-Face ID.",
+    "NSHealthShareUsageDescription": "Rakazo קוראת את נתוני הבריאות שבחרתם, כמו שינה, פעילות, דופק ומשקל, ושומרת עותק בשרת Rakazo שלכם כדי שהבוטים שלכם יוכלו לענות על שאלות לגביהם.",
+    "NSHealthUpdateUsageDescription": "Rakazo לא כותבת נתונים לאפליקציית בריאות."
   }
 }

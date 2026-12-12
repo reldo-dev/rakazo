@@ -6,6 +6,8 @@
     "NSLocalNetworkUsageDescription": "Rakazo maakt verbinding met een zelfgehoste Rakazo-server op je lokale netwerk.",
     "NSMicrophoneUsageDescription": "Rakazo gebruikt de microfoon voor spraakgesprekken met je bots.",
     "NSSpeechRecognitionUsageDescription": "Rakazo zet je spraak om in berichten tijdens spraakgesprekken.",
-    "NSFaceIDUsageDescription": "Sta Rakazo toe Face ID te gebruiken."
+    "NSFaceIDUsageDescription": "Sta Rakazo toe Face ID te gebruiken.",
+    "NSHealthShareUsageDescription": "Rakazo leest de Gezondheid-gegevens die je kiest, zoals slaap, activiteit, hartslag en gewicht, en bewaart een kopie op je Rakazo-server, zodat je bots er vragen over kunnen beantwoorden.",
+    "NSHealthUpdateUsageDescription": "Rakazo schrijft niets naar Gezondheid."
   }
 }

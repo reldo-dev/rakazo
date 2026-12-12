@@ -6,6 +6,8 @@
     "NSLocalNetworkUsageDescription": "Rakazo เชื่อมต่อกับเซิร์ฟเวอร์ Rakazo ที่ติดตั้งเองบนเครือข่ายภายในของคุณ",
     "NSMicrophoneUsageDescription": "Rakazo ใช้ไมโครโฟนระหว่างการแชทด้วยเสียงกับบอท",
     "NSSpeechRecognitionUsageDescription": "Rakazo แปลงเสียงพูดของคุณเป็นข้อความระหว่างการแชทด้วยเสียง",
-    "NSFaceIDUsageDescription": "อนุญาตให้ Rakazo ใช้ Face ID"
+    "NSFaceIDUsageDescription": "อนุญาตให้ Rakazo ใช้ Face ID",
+    "NSHealthShareUsageDescription": "Rakazo อ่านข้อมูลสุขภาพที่คุณเลือก เช่น การนอนหลับ กิจกรรม อัตราการเต้นของหัวใจ และน้ำหนัก และเก็บสำเนาไว้บนเซิร์ฟเวอร์ Rakazo ของคุณ เพื่อให้บอทของคุณตอบคำถามเกี่ยวกับข้อมูลเหล่านั้นได้",
+    "NSHealthUpdateUsageDescription": "Rakazo ไม่เขียนข้อมูลลงในแอปสุขภาพ"
   }
 }

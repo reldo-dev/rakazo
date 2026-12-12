@@ -6,6 +6,8 @@
     "NSLocalNetworkUsageDescription": "Rakazo 會連線到你區域網路中自行託管的 Rakazo 伺服器。",
     "NSMicrophoneUsageDescription": "Rakazo 會使用麥克風與你的機器人進行語音通話。",
     "NSSpeechRecognitionUsageDescription": "Rakazo 會在語音通話中將你的語音轉換為訊息。",
-    "NSFaceIDUsageDescription": "允許 Rakazo 使用 Face ID。"
+    "NSFaceIDUsageDescription": "允許 Rakazo 使用 Face ID。",
+    "NSHealthShareUsageDescription": "Rakazo 會讀取你選擇的健康資料，例如睡眠、活動、心率和體重，並在你的 Rakazo 伺服器上保存一份副本，讓你的機器人能回答相關問題。",
+    "NSHealthUpdateUsageDescription": "Rakazo 不會將資料寫入「健康」。"
   }
 }

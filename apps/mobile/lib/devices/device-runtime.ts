@@ -1,11 +1,13 @@
-import type { DeviceWork } from "@rakazo/contracts";
-import { APP_USAGE_TODAY, DeviceActions } from "@rakazo/contracts";
+import type { DeviceActionId, DeviceWork } from "@rakazo/contracts";
+import { APP_USAGE_TODAY, DeviceActions, HEALTH_SUMMARY } from "@rakazo/contracts";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { usePathname } from "expo-router";
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
+import type * as z from "zod";
 import { rpc } from "../api/api";
 import { useSpaceChanges } from "../api/roster-signals";
+import { healthSupported, readHealth } from "../health/health";
 import { useAppActive } from "../platform/app-foreground";
 import { appUsageSupported, readTodayUsage } from "./app-usage";
 import {
@@ -16,11 +18,21 @@ import {
 
 const UNAVAILABLE = { status: "unavailable" } as const;
 
+type Read<A extends DeviceActionId> = (
+  input: z.infer<(typeof DeviceActions)[A]["input"]>,
+) => Promise<unknown>;
+
+const READS: { [A in DeviceActionId]: Read<A> } = {
+  [APP_USAGE_TODAY]: (input) => readTodayUsage(input.app),
+  [HEALTH_SUMMARY]: readHealth,
+};
+
 async function perform(work: DeviceWork): Promise<unknown> {
-  const action = DeviceActions[APP_USAGE_TODAY];
-  if (work.action !== APP_USAGE_TODAY || work.actionVersion !== action.version) return UNAVAILABLE;
+  const action = DeviceActions[work.action];
+  if (work.actionVersion !== action.version) return UNAVAILABLE;
   const input = action.input.safeParse(work.input);
-  return input.success ? readTodayUsage(input.data.app) : UNAVAILABLE;
+  // The input passed this action's own schema, which TypeScript cannot pair with its reader.
+  return input.success ? (READS[work.action] as Read<DeviceActionId>)(input.data) : UNAVAILABLE;
 }
 
 async function drain() {
@@ -77,7 +89,7 @@ export function useDeviceRuntime(): void {
   const token = useSyncExternalStore(subscribePhoneCredential, phoneCredentialToken);
   // Work is claimed only while the app is on screen, so a backgrounded app never holds it.
   const active = useAppActive();
-  const enabled = appUsageSupported && signedIn && token !== null && active;
+  const enabled = (appUsageSupported || healthSupported) && signedIn && token !== null && active;
   // Each (re)connect signals every kind once, so a reconnect also pulls.
   useSpaceChanges("deviceWork", pullDeviceWork, enabled);
   // Pairing, signing in or coming back on screen while the stream is already open.
