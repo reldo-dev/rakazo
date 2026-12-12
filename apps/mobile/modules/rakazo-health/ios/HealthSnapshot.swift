@@ -167,7 +167,10 @@ struct HealthSnapshotReader {
       intervalComponents: DateComponents(day: 1)
     ).result(for: store)
     let value = { (quantity: HKQuantity) in quantity.doubleValue(for: metric.unit) * metric.scale }
-    let days = collection.statistics().compactMap { day -> [String: Any]? in
+    // Health splits a sample across the days it spans, so one that starts on the last day can
+    // add a day after the window.
+    let inWindow = collection.statistics().filter { $0.startDate >= start && $0.startDate < end }
+    let days = inWindow.compactMap { day -> [String: Any]? in
       let date = localDate(day.startDate)
       if metric.cumulative {
         guard let sum = day.sumQuantity() else { return nil }

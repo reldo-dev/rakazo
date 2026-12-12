@@ -44,9 +44,28 @@ function useProblem(outcome: HealthSyncOutcome | undefined): string | undefined 
   if (outcome?.status === "locked") return t`Unlock this phone to sync.`;
   if (outcome?.status === "stopped") return t`Sharing was turned off on the server.`;
   if (outcome?.status !== "failed") return undefined;
-  return loadFailureKind(outcome.error) === "offline"
-    ? t`Could not reach the server.`
-    : errorText(outcome.error, t`Could not sync.`);
+  if (loadFailureKind(outcome.error) === "offline") return t`Could not reach the server.`;
+  const detail = syncFailureDetail(outcome.error);
+  const text = errorText(outcome.error, t`Could not sync.`);
+  return detail && !text.includes(detail) ? `${text} (${detail})` : text;
+}
+
+/**
+ * Names what failed, never a value: which field of the phone's data broke a limit, or the native
+ * reason. The generic error text hides both, which leaves nothing to fix from.
+ */
+function syncFailureDetail(error: unknown): string | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  if ("issues" in error && Array.isArray(error.issues)) {
+    const [issue] = error.issues as { path?: PropertyKey[]; code?: string }[];
+    return issue
+      ? `${(issue.path ?? []).map(String).join(".")} ${issue.code ?? ""}`.trim()
+      : undefined;
+  }
+  const code = "code" in error && typeof error.code === "string" ? error.code : undefined;
+  const message =
+    "message" in error && typeof error.message === "string" ? error.message : undefined;
+  return [code, message].filter(Boolean).join(": ").slice(0, 200) || undefined;
 }
 
 /** Sync status and Sync now, while this phone shares Health. */
